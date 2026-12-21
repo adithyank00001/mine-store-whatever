@@ -36,7 +36,7 @@ export default function PrivacyPolicyPage() {
           email your digital files. This may include your full name, email address,
           phone number, and billing details. Sensitive payment credentials (such as
           full credit or debit card numbers, CVVs, or UPI PINs) are processed directly
-          by our secure payment partner (Razorpay) and are never stored on our servers.
+          by our secure payment partner (Dodo Payments) and are never stored on our servers.
         </LegalP>
         <LegalH3>1.2 Technical usage and analytics</LegalH3>
         <LegalP>
@@ -81,7 +81,7 @@ export default function PrivacyPolicyPage() {
           our storefront, such as:
         </LegalP>
         <ul className="list-disc pl-6 space-y-2 text-[17px] text-[#3D4F63]">
-          <li><strong>Payment Processors:</strong> Razorpay, for secure payment processing and verification;</li>
+          <li><strong>Payment Processors:</strong> Dodo Payments, for secure payment processing and verification;</li>
           <li><strong>Email Delivery:</strong> Resend, to automatically send your order confirmation and PDF package;</li>
           <li><strong>Hosting & Database:</strong> Secure cloud providers that host our website and store order records;</li>
           <li><strong>Analytics & Ads:</strong> Meta Pixel & Conversions API to measure the effectiveness of our advertising campaigns.</li>

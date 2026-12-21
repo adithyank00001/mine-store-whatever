@@ -62,15 +62,15 @@ export default function TermsOfServicePage() {
       </LegalSection>
 
       <LegalSection>
-        <LegalH2>3. Payments; Razorpay; taxes</LegalH2>
+        <LegalH2>3. Payments; Dodo Payments; taxes</LegalH2>
         <LegalP>
-          Prices displayed on our product pages are denominated in Indian Rupees (INR)
-          or as otherwise stated and are payable through our authorized payment
-          processors (including Razorpay). By authorizing payment, you also accept
-          the payment processor&apos;s applicable user terms. We do not store full
-          credit or debit card details on our servers. Applicable taxes or banking
-          fees imposed by intermediaries are handled in compliance with processor rules
-          and applicable law.
+          Prices displayed on our product pages are denominated in the currency shown
+          on the product page or at checkout and are payable through our authorized
+          payment provider, Dodo Payments. By authorizing payment, you also accept
+          Dodo Payments&apos; applicable user terms. We do not store full credit or
+          debit card details on our servers. Applicable taxes or processing fees
+          imposed by payment processors are handled in compliance with Dodo Payments&apos;
+          rules and applicable law.
         </LegalP>
       </LegalSection>
 

@@ -333,7 +333,7 @@ export function KidsKoshaPage({ product }: { product: StoreProductConfig }) {
 
   <div className="help-section">
     <h3>Order and Download Help</h3>
-    <p>If you paid but did not reach your download page or receive your WhatsApp confirmation, please email us with your <strong>Razorpay payment ID</strong> (you will find this in your payment confirmation SMS or email) or the phone number used during checkout. We will verify the transaction and send your download link right away.</p>
+    <p>If you paid but did not reach your download page or receive your confirmation email, please email us with your <strong>Dodo Payments payment ID</strong> (you will find this in your payment confirmation email) or the email address used during checkout. We will verify the transaction and send your download link right away.</p>
   </div>
 </div>
   </div>
@@ -369,7 +369,7 @@ export function KidsKoshaPage({ product }: { product: StoreProductConfig }) {
 
   <h3>3. Purchases and Payments</h3>
   <p>All prices listed on the Website are in Indian Rupees (INR) unless otherwise specified. We reserve the right to change prices at any time without prior notice. However, once you have successfully completed a purchase, you will not be subjected to any additional fees for that specific transaction.</p>
-  <p>We use secure, authorized third-party payment gateways (such as Razorpay). You agree to provide current, complete, and accurate purchase and account information for all purchases made at our store.</p>
+  <p>We use secure, authorized third-party payment providers (such as Dodo Payments). You agree to provide current, complete, and accurate purchase and account information for all purchases made at our store.</p>
 
   <h3>4. Delivery of Digital Goods</h3>
   <p>Because our products are entirely digital, delivery is instantaneous. Upon successful payment, download links are immediately presented on your screen. The digital files are also instantly generated and sent to the email address and WhatsApp number provided during checkout. It is your responsibility to ensure your contact details are entered correctly.</p>
