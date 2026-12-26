@@ -42,12 +42,12 @@ export const templateProduct: StoreProductConfig = {
   /** Optional Google Drive link sent in the purchase email. Use null for none. */
   driveDownloadUrl: null,
 
-  // ---------- Price (Razorpay charges this) ----------
-  price: 999,
+  // ---------- Price (Dodo Payments charges this) ----------
+  price: 19.99,
   /** Crossed-out old price. Use null to hide. */
-  compareAtPrice: 1999,
-  currency: "INR",
-  currencySymbol: "₹",
+  compareAtPrice: 49.99,
+  currency: "USD",
+  currencySymbol: "$",
 
   // ---------- Top of page ----------
   brandName: "Trusted Seller",
@@ -137,7 +137,7 @@ export const templateProduct: StoreProductConfig = {
   // ---------- Buttons ----------
   buyButtonLabel: "Download Now",
   secondaryButtonLabel: "Add to cart",
-  /** Keep "#buy". Checkout is handled by the shared Razorpay flow. */
+  /** Keep "#buy". Checkout is handled by the shared Dodo Payments flow. */
   buyUrl: "#buy",
-  footerNote: "Pay securely with Razorpay · Instant download after payment",
+  footerNote: "Pay securely with Dodo Payments · Instant download after payment",
 };

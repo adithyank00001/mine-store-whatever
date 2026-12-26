@@ -12,7 +12,7 @@ import {
 import { ProductImage } from "@/components/store/product-image";
 import { ProductStars } from "@/components/store/product-stars";
 import { OfferCountdown } from "@/components/store/shared/offer-countdown";
-import { RazorpayLogo } from "@/components/store/shared/razorpay-logo";
+import { DodoLogo } from "@/components/store/shared/dodo-logo";
 import { StoreBuyCtaButton } from "@/components/store/store-buy-cta-button";
 import { useProductCheckout } from "@/lib/store/hooks/use-product-checkout";
 import type { StoreProductConfig } from "@/lib/store/product-content";
@@ -320,10 +320,10 @@ export function DefaultProductHero({ product }: Props) {
                 {payError}
               </p>
             ) : null}
-            <div className="store-pay-secure" aria-label="Secured by Razorpay">
+            <div className="store-pay-secure" aria-label="Secured by Dodo Payments">
               <Lock className="size-3.5 shrink-0 text-[var(--store-accent)]" />
               <span>Secured by</span>
-              <RazorpayLogo />
+              <DodoLogo />
             </div>
           </div>
 
@@ -383,11 +383,11 @@ export function DefaultProductHero({ product }: Props) {
             ) : (
               <div
                 className="store-pay-secure store-pay-secure-sticky"
-                aria-label="Secured by Razorpay"
+                aria-label="Secured by Dodo Payments"
               >
                 <Lock className="size-3 shrink-0 text-[var(--store-accent)]" />
                 <span>Secured by</span>
-                <RazorpayLogo className="store-razorpay-logo-sm" />
+                <DodoLogo className="store-dodo-logo-sm" />
               </div>
             )}
           </div>

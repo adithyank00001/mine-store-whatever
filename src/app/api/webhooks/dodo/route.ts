@@ -3,24 +3,30 @@ import { after, NextResponse, type NextRequest } from "next/server";
 
 import { serverEnv } from "@/lib/env.server";
 import { trackStorePurchaseFromPayment } from "@/lib/meta/capi";
-import { storeProduct } from "@/lib/store/product-content";
+import {
+  getConfiguredDodoStoreProductIds,
+  resolveStoreProductFromDodoPayment,
+} from "@/lib/store/dodo-checkout";
 import { sendStorePurchaseEmail } from "@/lib/store/send-purchase-email";
+
+export const runtime = "nodejs";
 
 type WebhookHandler = (request: NextRequest) => Promise<NextResponse>;
 
 let webhookHandler: WebhookHandler | null = null;
+let cachedWebhookKey: string | null = null;
 
 function getWebhookHandler() {
-  if (webhookHandler) {
-    return webhookHandler;
-  }
-
   const webhookKey = serverEnv.dodoPaymentsWebhookKey;
-
   if (!webhookKey) {
     throw new Error("DODO_PAYMENTS_WEBHOOK_KEY is not configured.");
   }
 
+  if (webhookHandler && cachedWebhookKey === webhookKey) {
+    return webhookHandler;
+  }
+
+  cachedWebhookKey = webhookKey;
   webhookHandler = Webhooks({
     webhookKey,
     onPaymentSucceeded: async (payload) => {
@@ -31,89 +37,134 @@ function getWebhookHandler() {
       const data = payload.data as typeof payload.data & {
         total_amount?: number;
         currency?: string;
+        created_at?: Date | string;
+        is_update_payment_method?: boolean;
+        refund_status?: string | null;
       };
 
-      const payment = {
-        payment_id: data.payment_id,
-        metadata: data.metadata,
-        customer: data.customer,
-        billing: data.billing,
-        card_holder_name: data.card_holder_name,
-        product_cart: data.product_cart ?? undefined,
-        total_amount: data.total_amount,
-        currency: data.currency,
-      };
-
-      const storeProductId = serverEnv.dodoStoreProductId?.trim();
-      const cart = payment.product_cart ?? [];
-      const isStorePurchase =
-        Boolean(storeProductId) &&
-        (cart.some((item) => item.product_id === storeProductId) ||
-          payment.metadata?.flow === "store_digital");
-
-      if (isStorePurchase && storeProductId) {
-        const quantity =
-          cart.reduce((sum, item) => sum + (item.quantity || 1), 0) || 1;
-        const totalAmount = Number(payment.total_amount);
-        const value =
-          Number.isFinite(totalAmount) && totalAmount > 0
-            ? totalAmount / 100
-            : storeProduct.price * quantity;
-
-        after(async () => {
-          await Promise.all([
-            trackStorePurchaseFromPayment({
-              paymentId: payment.payment_id,
-              email: payment.customer.email,
-              name: payment.customer.name,
-              cardHolderName:
-                typeof payment.card_holder_name === "string"
-                  ? payment.card_holder_name
-                  : null,
-              dodoCustomerId: payment.customer.customer_id,
-              billing: payment.billing,
-              metadata: payment.metadata,
-              productCart: payment.product_cart,
-              expectedProductId: storeProductId,
-              value,
-              currency: payment.currency || "INR",
-              contentName: storeProduct.title,
-              contentIds: ["kids-bundle"],
-              numItems: quantity,
-            }),
-            sendStorePurchaseEmail({
-              toEmail: payment.customer.email,
-              paymentId: payment.payment_id,
-              customerName: payment.customer.name,
-              productTitle: storeProduct.title,
-              value,
-              currency: payment.currency || "INR",
-            }),
-          ]);
-        });
+      if (data.is_update_payment_method || data.refund_status === "full") {
+        return;
       }
+
+      const metadata =
+        (data.metadata as Record<string, unknown> | undefined) ?? {};
+      const productCart = data.product_cart ?? undefined;
+
+      const resolved = resolveStoreProductFromDodoPayment({
+        productCart,
+        metadata,
+      });
+
+      if (!resolved) {
+        return;
+      }
+
+      const { product } = resolved;
+      const quantity =
+        productCart
+          ?.filter((item) => item.product_id === resolved.dodoProductId)
+          .reduce((sum, item) => sum + Math.max(1, item.quantity || 1), 0) || 1;
+      const totalAmount = Number(data.total_amount);
+      if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+        return;
+      }
+      const value = totalAmount / 100;
+      const currency = (
+        data.currency ||
+        product.currency ||
+        "USD"
+      ).toUpperCase();
+
+      const createdAtMs = data.created_at
+        ? new Date(data.created_at).getTime()
+        : Number.NaN;
+      const eventTimeSeconds = Number.isFinite(createdAtMs)
+        ? Math.floor(createdAtMs / 1000)
+        : undefined;
+
+      const expectedProductIds = Array.from(
+        getConfiguredDodoStoreProductIds().keys(),
+      );
+
+      after(async () => {
+        await Promise.all([
+          trackStorePurchaseFromPayment({
+            paymentId: data.payment_id,
+            email: data.customer.email,
+            phone: data.customer.phone_number ?? null,
+            name: data.customer.name,
+            cardHolderName:
+              typeof data.card_holder_name === "string"
+                ? data.card_holder_name
+                : null,
+            dodoCustomerId: data.customer.customer_id,
+            billing: data.billing,
+            metadata,
+            productCart,
+            expectedProductIds,
+            productSlug: product.slug,
+            value,
+            currency,
+            contentName: product.title,
+            contentIds: [product.contentId],
+            numItems: quantity,
+            eventTimeSeconds,
+          }),
+          sendStorePurchaseEmail({
+            toEmail: data.customer.email,
+            paymentId: data.payment_id,
+            productSlug: product.slug,
+            customerName: data.customer.name,
+            productTitle: product.title,
+            value,
+            currency,
+          }),
+        ]);
+      });
     },
   });
 
   return webhookHandler;
 }
 
-export async function POST(request: NextRequest) {
-  try {
-    return await getWebhookHandler()(request);
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Webhook handler failed.";
+const MAX_WEBHOOK_BYTES = 262_144;
 
+export async function POST(request: NextRequest) {
+  if (!serverEnv.dodoPaymentsWebhookKey) {
     return NextResponse.json(
       {
         ok: false,
         error: {
           code: "WEBHOOK_NOT_CONFIGURED",
-          message,
+          message: "Webhook endpoint is not configured.",
         },
       },
       { status: 503 },
+    );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json(
+      { ok: false, error: { code: "PAYLOAD_TOO_LARGE", message: "Payload too large." } },
+      { status: 413 },
+    );
+  }
+
+  try {
+    return await getWebhookHandler()(request);
+  } catch (error) {
+    console.error("[webhooks/dodo]", error);
+
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "WEBHOOK_ERROR",
+          message: "Webhook handler failed.",
+        },
+      },
+      { status: 500 },
     );
   }
 }

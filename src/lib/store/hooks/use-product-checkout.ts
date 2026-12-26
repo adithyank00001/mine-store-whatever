@@ -7,12 +7,6 @@ import {
   trackStoreInitiateCheckout,
   trackStoreViewContent,
 } from "@/lib/meta/store-track";
-import {
-  loadRazorpayCheckout,
-  openRazorpayCheckout,
-  prefetchRazorpayCheckout,
-  type RazorpaySuccessResponse,
-} from "@/lib/store/load-razorpay";
 import type { StoreProductConfig } from "@/lib/store/product-content";
 
 export type UseProductCheckoutOptions = {
@@ -32,7 +26,7 @@ export type UseProductCheckoutReturn = {
   unitPrice: number;
   /** Total price for the order (unitPrice * quantity) */
   lineTotal: number;
-  /** True while the checkout modal is opening or processing */
+  /** True while creating the Dodo checkout session or redirecting */
   startingCheckout: boolean;
   /** Any payment or network error message, or null */
   payError: string | null;
@@ -41,10 +35,8 @@ export type UseProductCheckoutReturn = {
   /**
    * Primary checkout action:
    * 1. Fires Meta InitiateCheckout tracking event (Pixel + CAPI)
-   * 2. Calls /api/store/razorpay/order to create secure order
-   * 3. Opens Razorpay popup modal
-   * 4. On payment completion, verifies signature at /api/store/razorpay/verify
-   * 5. Redirects user to /store/success download page
+   * 2. Calls /api/store/dodo/checkout to create a hosted Dodo session
+   * 3. Redirects the buyer to Dodo Payments hosted checkout
    */
   handleBuy: () => Promise<void>;
   /** Reset checkout lock and loading state if needed */
@@ -52,15 +44,13 @@ export type UseProductCheckoutReturn = {
 };
 
 /**
- * Shared technical checkout hook for all store product pages.
+ * Shared technical checkout hook for all store product pages (Dodo Payments).
  *
  * Encapsulates:
  * - Meta Pixel & CAPI ViewContent tracking on mount
- * - Background pre-warming of Razorpay script + order API
- * - Order creation, modal lifecycle, and signature verification
- * - Back-button / pageshow lock handling
- *
- * UI pages can design their layout freely and simply wire up `handleBuy` to their buy button.
+ * - Idle warmup of the Dodo checkout endpoint
+ * - Session creation & hosted checkout redirect
+ * - Back-button / bfcache `pageshow` lock reset
  */
 export function useProductCheckout(
   product: StoreProductConfig,
@@ -75,7 +65,6 @@ export function useProductCheckout(
   const checkoutLock = useRef(false);
   const viewContentSent = useRef(false);
 
-  // Compute unit price including selected option price adjustments
   const unitPrice = useMemo(() => {
     let total = product.price;
     if (product.options && product.options.length > 0) {
@@ -102,7 +91,7 @@ export function useProductCheckout(
     });
   }, [product.contentId, product.currency, product.price, product.title]);
 
-  // Warmup Checkout.js + order API on idle callback after first paint
+  // Warmup Dodo checkout route after first paint
   useEffect(() => {
     let cancelled = false;
     let idleId: number | undefined;
@@ -118,8 +107,7 @@ export function useProductCheckout(
 
     const runWarmup = () => {
       if (cancelled) return;
-      prefetchRazorpayCheckout();
-      void fetch("/api/store/razorpay/order", {
+      void fetch("/api/store/dodo/checkout", {
         method: "GET",
         cache: "no-store",
       }).catch(() => undefined);
@@ -154,7 +142,7 @@ export function useProductCheckout(
     };
   }, []);
 
-  // Reset checkout lock when navigated via browser back/forward cache
+  // Reset checkout lock when navigated back via browser history / bfcache
   useEffect(() => {
     function onPageShow() {
       checkoutLock.current = false;
@@ -180,33 +168,6 @@ export function useProductCheckout(
     setPayError(null);
   }
 
-  async function verifyAndRedirect(response: RazorpaySuccessResponse) {
-    const clickIds = readBrowserMetaClickIds();
-    const res = await fetch("/api/store/razorpay/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        ...(clickIds.fbp ? { fbp: clickIds.fbp } : {}),
-        ...(clickIds.fbc ? { fbc: clickIds.fbc } : {}),
-      }),
-      cache: "no-store",
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      redirectUrl?: string;
-      error?: { message?: string };
-    };
-
-    if (!res.ok || !data.ok || !data.redirectUrl) {
-      throw new Error(data.error?.message ?? "Could not verify payment.");
-    }
-
-    window.location.assign(data.redirectUrl);
-  }
-
   async function handleBuy() {
     if (checkoutLock.current || startingCheckout) return;
 
@@ -223,9 +184,8 @@ export function useProductCheckout(
     });
 
     try {
-      const scriptReady = loadRazorpayCheckout();
       const clickIds = readBrowserMetaClickIds();
-      const res = await fetch("/api/store/razorpay/order", {
+      const res = await fetch("/api/store/dodo/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -242,51 +202,25 @@ export function useProductCheckout(
 
       const data = (await res.json()) as {
         ok?: boolean;
-        orderId?: string;
-        amount?: number;
-        currency?: string;
-        keyId?: string;
-        productName?: string;
-        description?: string;
+        checkoutUrl?: string;
+        sessionId?: string;
         error?: { message?: string };
       };
 
-      if (
-        !res.ok ||
-        !data.ok ||
-        !data.orderId ||
-        !data.keyId ||
-        data.amount == null
-      ) {
+      if (!res.ok || !data.ok || !data.checkoutUrl) {
         throw new Error(data.error?.message ?? "Could not start checkout.");
       }
 
-      await scriptReady;
+      const targetUrl = new URL(data.checkoutUrl);
+      if (
+        targetUrl.protocol !== "https:" ||
+        (targetUrl.hostname !== "dodopayments.com" &&
+          !targetUrl.hostname.endsWith(".dodopayments.com"))
+      ) {
+        throw new Error("Invalid checkout destination.");
+      }
 
-      await openRazorpayCheckout({
-        key: data.keyId,
-        amount: data.amount,
-        currency: data.currency ?? "INR",
-        name: data.productName ?? product.brandName ?? "Trusted Seller",
-        description:
-          data.description ?? `Complete payment to download ${product.title}`,
-        order_id: data.orderId,
-        handler: (response) => {
-          void verifyAndRedirect(response).catch((error) => {
-            setPayError(
-              error instanceof Error
-                ? error.message
-                : "Payment received but verification failed. Contact support.",
-            );
-            resetCheckoutUi();
-          });
-        },
-        modal: {
-          ondismiss: () => {
-            resetCheckoutUi();
-          },
-        },
-      });
+      window.location.assign(targetUrl.toString());
     } catch (error) {
       setPayError(
         error instanceof Error ? error.message : "Could not start payment.",
@@ -309,4 +243,3 @@ export function useProductCheckout(
     resetCheckoutUi,
   };
 }
-

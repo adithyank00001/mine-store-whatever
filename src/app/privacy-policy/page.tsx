@@ -35,7 +35,7 @@ export default function PrivacyPolicyPage() {
           and payment gateway collect information necessary to fulfill your order and
           email your digital files. This may include your full name, email address,
           phone number, and billing details. Sensitive payment credentials (such as
-          full credit or debit card numbers, CVVs, or UPI PINs) are processed directly
+          full credit or debit card numbers, CVVs, or security codes) are processed directly
           by our secure payment partner (Dodo Payments) and are never stored on our servers.
         </LegalP>
         <LegalH3>1.2 Technical usage and analytics</LegalH3>

@@ -126,7 +126,7 @@ export type StoreProductContent = {
   secondaryButtonLabel: string;
   /**
    * Where Buy Now goes.
-   * Put your payment link here (Stripe, Gumroad, Dodo, etc.)
+   * Keep "#buy" — checkout is handled by the shared Dodo Payments flow.
    */
   buyUrl: string;
   /** Footer note under buttons */
@@ -159,6 +159,8 @@ export type StoreProductConfig = StoreProductContent & {
   badge?: string;
   topSelling?: boolean;
   download: StoreProductDownload;
+  /** Optional override for the Dodo Payments product_id (`pdt_...`). */
+  dodoProductId?: string | null;
   /** Optional Google Drive link in the purchase email. */
   driveDownloadUrl?: string | null;
 };

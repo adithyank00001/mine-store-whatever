@@ -2,38 +2,28 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   CircleCheck,
-  Download,
   Lock,
-  Sparkles,
   X,
-  Zap,
   ZoomIn,
 } from "lucide-react";
 
 import { cloudinaryDeliveryUrl } from "@/lib/store/cloudinary";
 import { ProductImage } from "@/components/store/product-image";
 import { ProductStars } from "@/components/store/product-stars";
+import { DodoLogo } from "@/components/store/shared/dodo-logo";
+import { OfferCountdown } from "@/components/store/shared/offer-countdown";
 import { StoreBuyCtaButton } from "@/components/store/store-buy-cta-button";
-import { ProductVideo } from "@/components/store/product-video";
-import {
-  trackStoreInitiateCheckout,
-  trackStoreViewContent,
-} from "@/lib/meta/store-track";
-import { readBrowserMetaClickIds } from "@/lib/meta/fbc";
-import {
-  loadRazorpayCheckout,
-  openRazorpayCheckout,
-  prefetchRazorpayCheckout,
-  type RazorpaySuccessResponse,
-} from "@/lib/store/load-razorpay";
+import { useProductCheckout } from "@/lib/store/hooks/use-product-checkout";
 import { formatMoney, formatReviewCount } from "@/lib/store/product-format";
 import type { StoreProductConfig } from "@/lib/store/product-content";
 import { cn } from "@/lib/utils";
+
+import { ProductVideo } from "@/components/store/product-video";
 
 const ProductImageZoomLightbox = dynamic(
   () =>
@@ -47,559 +37,35 @@ function prefetchZoomLightbox() {
   void import("@/components/store/product-image-zoom-lightbox");
 }
 
-function RazorpayLogo({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "store-razorpay-logo-sm inline-flex items-center gap-1.5",
-        className,
-      )}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden
-        focusable="false"
-        className="size-4 shrink-0"
-      >
-        <path
-          fill="#072654"
-          d="M22.436 0l-11.91 7.773-1.174 4.276 6.625-4.297L11.65 24h4.391l6.395-24zM14.26 10.098L3.389 17.166 1.564 24h9.008l3.688-13.902Z"
-        />
-      </svg>
-      <span className="font-semibold tracking-tight text-[#072654]">
-        Razorpay
-      </span>
-    </span>
-  );
-}
-
-function pad2(value: number) {
-  return String(value).padStart(2, "0");
-}
-
-function formatCountdown(totalSeconds: number) {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor((safe % 3600) / 60);
-  const seconds = safe % 60;
-  return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
-}
-
-const OFFER_TIMER_KEY = "store-offer-timer-v13";
-/** Fresh browser open starts at 00:44:28 */
-const OFFER_START_MS = (44 * 60 + 28) * 1000;
-/** When timer hits 00:03:00, bump back to 00:28:58 */
-const OFFER_SOFT_FLOOR_MS = 3 * 60 * 1000;
-const OFFER_SOFT_RESET_MS = (28 * 60 + 58) * 1000;
-/** At local midnight, restart only if under 10 minutes left */
-const OFFER_MIDNIGHT_RESET_IF_UNDER_MS = 10 * 60 * 1000;
-
-const LICENSE_STOCK_KEY = "store-license-stock-v7";
-const LICENSE_MAX = 13;
-/** Drop by 1 every hour; at 1, next hour → 13 */
-const LICENSE_TICK_MS = 60 * 60 * 1000;
-/** Soft reset must always be above the floor or the timer would loop every second */
-const OFFER_SOFT_RESET_SAFE_MS =
-  OFFER_SOFT_RESET_MS > OFFER_SOFT_FLOOR_MS
-    ? OFFER_SOFT_RESET_MS
-    : OFFER_SOFT_FLOOR_MS + 60_000;
-
-type OfferTimerState = {
-  deadlineMs: number;
-  /** Local calendar day last seen, e.g. "2026-09-22" */
-  dayKey: string;
-};
-
-type LicenseStockState = {
-  count: number;
-  nextTickMs: number;
-};
-
-/** In-memory fallback if localStorage is blocked (private mode / quota). */
-let memoryOfferTimer: OfferTimerState | null = null;
-let memoryLicenseStock: LicenseStockState | null = null;
-
-function localDayKey(now = Date.now()) {
-  const d = new Date(now);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
-
-function clampLicenseCount(value: number) {
-  if (!Number.isFinite(value)) return LICENSE_MAX;
-  return Math.min(LICENSE_MAX, Math.max(1, Math.round(value)));
-}
-
-function isValidDayKey(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
-function readOfferTimerState(): OfferTimerState | null {
-  try {
-    const raw = window.localStorage.getItem(OFFER_TIMER_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<OfferTimerState>;
-      if (
-        typeof parsed.deadlineMs === "number" &&
-        Number.isFinite(parsed.deadlineMs) &&
-        parsed.deadlineMs > 0 &&
-        isValidDayKey(parsed.dayKey)
-      ) {
-        const state = {
-          deadlineMs: parsed.deadlineMs,
-          dayKey: parsed.dayKey,
-        };
-        memoryOfferTimer = state;
-        return state;
-      }
-    }
-  } catch {
-    // fall through to memory
-  }
-  return memoryOfferTimer;
-}
-
-function writeOfferTimerState(state: OfferTimerState) {
-  memoryOfferTimer = state;
-  try {
-    window.localStorage.setItem(OFFER_TIMER_KEY, JSON.stringify(state));
-  } catch {
-    // private mode / quota — memory still keeps this tab stable
-  }
-}
-
-function readLicenseStockState(): LicenseStockState | null {
-  try {
-    const raw = window.localStorage.getItem(LICENSE_STOCK_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<LicenseStockState>;
-      if (
-        typeof parsed.count === "number" &&
-        Number.isFinite(parsed.count) &&
-        typeof parsed.nextTickMs === "number" &&
-        Number.isFinite(parsed.nextTickMs) &&
-        parsed.nextTickMs > 0
-      ) {
-        const state = {
-          count: clampLicenseCount(parsed.count),
-          nextTickMs: parsed.nextTickMs,
-        };
-        memoryLicenseStock = state;
-        return state;
-      }
-    }
-  } catch {
-    // fall through to memory
-  }
-  return memoryLicenseStock;
-}
-
-function writeLicenseStockState(state: LicenseStockState) {
-  memoryLicenseStock = state;
-  try {
-    window.localStorage.setItem(LICENSE_STOCK_KEY, JSON.stringify(state));
-  } catch {
-    // private mode / quota — memory still keeps this tab stable
-  }
-}
-
-/**
- * Apply N hourly ticks: 14 → 13 → … → 2 → 1 → 14 (never stuck at 0).
- */
-function advanceLicenseCount(count: number, ticks: number) {
-  const safeCount = clampLicenseCount(count);
-  const safeTicks = Math.max(0, Math.floor(ticks));
-  if (safeTicks === 0) return safeCount;
-  // index 0 = 14, index 13 = 1
-  const index = LICENSE_MAX - safeCount;
-  const nextIndex = (index + safeTicks) % LICENSE_MAX;
-  return LICENSE_MAX - nextIndex;
-}
-
-function resolveLicenseStock(now = Date.now()): number {
-  const existing = readLicenseStockState();
-
-  if (!existing) {
-    const fresh = {
-      count: LICENSE_MAX,
-      nextTickMs: now + LICENSE_TICK_MS,
-    };
-    writeLicenseStockState(fresh);
-    return fresh.count;
-  }
-
-  let count = clampLicenseCount(existing.count);
-  let nextTickMs = existing.nextTickMs;
-
-  // Corrupted far-future tick → would never decrement (stuck). Fix it.
-  if (nextTickMs > now + LICENSE_TICK_MS * 2) {
-    nextTickMs = now + LICENSE_TICK_MS;
-  }
-
-  // Catch up after sleep / background tabs (no long while-loops).
-  if (nextTickMs <= now) {
-    const elapsed = now - nextTickMs;
-    const ticks = Math.floor(elapsed / LICENSE_TICK_MS) + 1;
-    count = advanceLicenseCount(count, ticks);
-    nextTickMs += ticks * LICENSE_TICK_MS;
-    // Still behind (clock jump) → schedule next hour from now
-    if (nextTickMs <= now) {
-      nextTickMs = now + LICENSE_TICK_MS;
-    }
-  }
-
-  count = clampLicenseCount(count);
-  writeLicenseStockState({ count, nextTickMs });
-  return count;
-}
-
-/**
- * Per-browser offer timer:
- * - First open: 00:44:28
- * - Hits ≤ 00:03:00 → jump to 00:28:58
- * - Local midnight: restart to 00:44:28 only if under 10 minutes left
- */
-function resolveOfferTimer(now = Date.now()): {
-  deadlineMs: number;
-  remainingSeconds: number;
-} {
-  const today = localDayKey(now);
-  const existing = readOfferTimerState();
-
-  let deadlineMs = existing?.deadlineMs ?? now + OFFER_START_MS;
-  let dayKey =
-    existing && isValidDayKey(existing.dayKey) ? existing.dayKey : today;
-
-  if (!existing) {
-    writeOfferTimerState({ deadlineMs, dayKey: today });
-    return {
-      deadlineMs,
-      remainingSeconds: Math.floor(OFFER_START_MS / 1000),
-    };
-  }
-
-  // Midnight crossed: reset only when less than 2 hours remain
-  if (dayKey !== today) {
-    const remainingAtMidnight = deadlineMs - now;
-    if (
-      !Number.isFinite(remainingAtMidnight) ||
-      remainingAtMidnight < OFFER_MIDNIGHT_RESET_IF_UNDER_MS
-    ) {
-      deadlineMs = now + OFFER_START_MS;
-    }
-    dayKey = today;
-  }
-
-  let remainingMs = deadlineMs - now;
-
-  // Absurd future deadline (corrupt storage / bad clock) → clamp
-  if (!Number.isFinite(remainingMs) || remainingMs > OFFER_START_MS) {
-    deadlineMs = now + OFFER_START_MS;
-    remainingMs = OFFER_START_MS;
-  }
-
-  // Soft loop: at/under 15:00 → restart at 45:24 (always above floor)
-  if (remainingMs > 0 && remainingMs <= OFFER_SOFT_FLOOR_MS) {
-    deadlineMs = now + OFFER_SOFT_RESET_SAFE_MS;
-    remainingMs = OFFER_SOFT_RESET_SAFE_MS;
-  }
-
-  // Fully expired → fresh start (never stuck at 00:00:00)
-  if (remainingMs <= 0) {
-    deadlineMs = now + OFFER_START_MS;
-    remainingMs = OFFER_START_MS;
-  }
-
-  writeOfferTimerState({ deadlineMs, dayKey });
-
-  return {
-    deadlineMs,
-    remainingSeconds: Math.max(0, Math.floor(remainingMs / 1000)),
-  };
-}
-
-function OfferCountdown() {
-  const [remaining, setRemaining] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    function syncAll() {
-      if (cancelled) return;
-      setRemaining(resolveOfferTimer().remainingSeconds);
-    }
-
-    function onVisible() {
-      if (document.visibilityState === "visible") {
-        syncAll();
-      }
-    }
-
-    syncAll();
-    const timerId = window.setInterval(syncAll, 1000);
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", syncAll);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(timerId);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", syncAll);
-    };
-  }, []);
-
-  return (
-    <div className="store-offer-timer mx-auto flex flex-col items-center justify-center text-center" aria-live="polite">
-      <p className="store-offer-timer-title text-center">Offer ending soon</p>
-      <p className="store-offer-timer-digits text-center" suppressHydrationWarning>
-        {remaining == null ? "--:--:--" : formatCountdown(remaining)}
-      </p>
-    </div>
-  );
-}
-
 type Props = {
   product: StoreProductConfig;
 };
 
 /**
  * Gallery + buy box + sticky CTA.
- * CTA → InitiateCheckout (Pixel + CAPI) + Razorpay (email/phone collected there).
+ * CTA → InitiateCheckout (Pixel + CAPI) + Dodo Payments hosted checkout.
  */
 export function KidsProductHero({ product }: Props) {
   const [activeImage, setActiveImage] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
-  const quantity = 1;
-  const [selections, setSelections] = useState(product.defaultSelections);
-  const [startingCheckout, setStartingCheckout] = useState(false);
-  const [payError, setPayError] = useState<string | null>(null);
-  const checkoutLock = useRef(false);
 
-  const unitPrice = useMemo(() => {
-    let total = product.price;
-    for (const option of product.options) {
-      const selected = selections[option.id];
-      const match = option.values.find((v) => v.value === selected);
-      if (match?.priceAdjust) total += match.priceAdjust;
-    }
-    return total;
-  }, [product.options, product.price, selections]);
+  const {
+    selections,
+    selectOption,
+    unitPrice,
+    lineTotal,
+    startingCheckout,
+    payError,
+    handleBuy,
+  } = useProductCheckout(product);
 
-  const lineTotal = unitPrice * quantity;
   const buyLabel = product.buyButtonLabel;
   const buyButtonText = startingCheckout ? "Opening checkout…" : buyLabel;
   const stickyBuyLabel =
-    product.stickyBuyButtonLabel ?? "Get Learning Worksheets (₹199)";
+    product.stickyBuyButtonLabel ?? "Get Learning Worksheets ($9.99)";
   const stickyBuyButtonText = startingCheckout
     ? "Opening checkout…"
     : stickyBuyLabel;
-
-  const viewContentSent = useRef(false);
-
-  useEffect(() => {
-    if (viewContentSent.current) return;
-    viewContentSent.current = true;
-    trackStoreViewContent({
-      value: product.price,
-      currency: product.currency,
-      contentName: product.title,
-      contentIds: [product.contentId],
-    });
-  }, [product.contentId, product.currency, product.price, product.title]);
-
-  /** After first paint: warm Checkout.js + order API (never on mount). */
-  useEffect(() => {
-    let cancelled = false;
-    let idleId: number | undefined;
-    let timeoutId: number | undefined;
-
-    const win = window as Window & {
-      requestIdleCallback?: (
-        callback: IdleRequestCallback,
-        options?: IdleRequestOptions,
-      ) => number;
-      cancelIdleCallback?: (handle: number) => void;
-    };
-
-    const runWarmup = () => {
-      if (cancelled) return;
-      prefetchRazorpayCheckout();
-      void fetch("/api/store/razorpay/order", {
-        method: "GET",
-        cache: "no-store",
-      }).catch(() => undefined);
-    };
-
-    const scheduleIdle = () => {
-      if (cancelled) return;
-      if (typeof win.requestIdleCallback === "function") {
-        idleId = win.requestIdleCallback(() => runWarmup(), { timeout: 2500 });
-      } else {
-        timeoutId = window.setTimeout(runWarmup, 2000);
-      }
-    };
-
-    if (document.readyState === "complete") {
-      scheduleIdle();
-    } else {
-      const onLoad = () => scheduleIdle();
-      window.addEventListener("load", onLoad, { once: true });
-      return () => {
-        cancelled = true;
-        window.removeEventListener("load", onLoad);
-        if (idleId != null) win.cancelIdleCallback?.(idleId);
-        if (timeoutId != null) window.clearTimeout(timeoutId);
-      };
-    }
-
-    return () => {
-      cancelled = true;
-      if (idleId != null) win.cancelIdleCallback?.(idleId);
-      if (timeoutId != null) window.clearTimeout(timeoutId);
-    };
-  }, []);
-
-  useEffect(() => {
-    function onPageShow() {
-      checkoutLock.current = false;
-      setStartingCheckout(false);
-    }
-
-    window.addEventListener("pageshow", onPageShow);
-    return () => {
-      window.removeEventListener("pageshow", onPageShow);
-    };
-  }, []);
-
-  function selectOption(optionId: string, value: string) {
-    setSelections((prev) => ({ ...prev, [optionId]: value }));
-  }
-
-  function resetCheckoutUi() {
-    checkoutLock.current = false;
-    setStartingCheckout(false);
-  }
-
-  async function verifyAndRedirect(response: RazorpaySuccessResponse) {
-    const clickIds = readBrowserMetaClickIds();
-    const res = await fetch("/api/store/razorpay/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        razorpay_order_id: response.razorpay_order_id,
-        razorpay_payment_id: response.razorpay_payment_id,
-        razorpay_signature: response.razorpay_signature,
-        ...(clickIds.fbp ? { fbp: clickIds.fbp } : {}),
-        ...(clickIds.fbc ? { fbc: clickIds.fbc } : {}),
-      }),
-      cache: "no-store",
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      redirectUrl?: string;
-      error?: { message?: string };
-    };
-
-    if (!res.ok || !data.ok || !data.redirectUrl) {
-      throw new Error(data.error?.message ?? "Could not verify payment.");
-    }
-
-    window.location.assign(data.redirectUrl);
-  }
-
-  /**
-   * Buy CTA: InitiateCheckout with available details, then open Razorpay.
-   * Razorpay asks for email + phone on its checkout screen.
-   */
-  async function handleBuy() {
-    if (checkoutLock.current || startingCheckout) return;
-
-    checkoutLock.current = true;
-    setPayError(null);
-    setStartingCheckout(true);
-
-    trackStoreInitiateCheckout({
-      value: lineTotal,
-      currency: product.currency,
-      quantity,
-      contentName: product.title,
-      contentIds: [product.contentId],
-    });
-
-    try {
-      // Start script download in parallel with order create (often already warm).
-      const scriptReady = loadRazorpayCheckout();
-
-      const clickIds = readBrowserMetaClickIds();
-      const res = await fetch("/api/store/razorpay/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: product.slug,
-          quantity,
-          selections,
-          eventSourceUrl:
-            typeof window !== "undefined" ? window.location.href : undefined,
-          ...(clickIds.fbp ? { fbp: clickIds.fbp } : {}),
-          ...(clickIds.fbc ? { fbc: clickIds.fbc } : {}),
-        }),
-        cache: "no-store",
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        orderId?: string;
-        amount?: number;
-        currency?: string;
-        keyId?: string;
-        productName?: string;
-        description?: string;
-        error?: { message?: string };
-      };
-
-      if (
-        !res.ok ||
-        !data.ok ||
-        !data.orderId ||
-        !data.keyId ||
-        data.amount == null
-      ) {
-        throw new Error(data.error?.message ?? "Could not start checkout.");
-      }
-
-      await scriptReady;
-
-      await openRazorpayCheckout({
-        key: data.keyId,
-        amount: data.amount,
-        currency: data.currency ?? "INR",
-        name: data.productName ?? "Trusted Seller",
-        description:
-          data.description ?? `Complete payment to download ${product.title}`,
-        order_id: data.orderId,
-        // No email/phone prefill — Razorpay collects both on checkout.
-        handler: (response) => {
-          void verifyAndRedirect(response).catch((error) => {
-            setPayError(
-              error instanceof Error
-                ? error.message
-                : "Payment received but verification failed. Contact support.",
-            );
-            resetCheckoutUi();
-          });
-        },
-        modal: {
-          ondismiss: () => {
-            resetCheckoutUi();
-          },
-        },
-      });
-    } catch (error) {
-      setPayError(
-        error instanceof Error ? error.message : "Could not start payment.",
-      );
-      resetCheckoutUi();
-    }
-  }
 
   return (
     <>
@@ -781,13 +247,13 @@ export function KidsProductHero({ product }: Props) {
 
             {/* Discount % Badge Under Price */}
             {product.compareAtPrice != null &&
-            product.compareAtPrice > unitPrice ? (
+              product.compareAtPrice > unitPrice ? (
               <div className="mt-1.5 flex items-center justify-center">
                 <span className="store-save">
                   {Math.round(
                     ((product.compareAtPrice - unitPrice) /
                       product.compareAtPrice) *
-                      100,
+                    100,
                   )}
                   % OFF
                 </span>
@@ -856,10 +322,10 @@ export function KidsProductHero({ product }: Props) {
                 {payError}
               </p>
             ) : null}
-            <div className="store-pay-secure" aria-label="Secured by Razorpay">
+            <div className="store-pay-secure" aria-label="Secured by Dodo Payments">
               <Lock className="size-3.5 shrink-0 text-[var(--store-accent)]" />
               <span>Secured by</span>
-              <RazorpayLogo />
+              <DodoLogo />
             </div>
           </div>
 
@@ -1001,11 +467,11 @@ export function KidsProductHero({ product }: Props) {
             ) : (
               <div
                 className="store-pay-secure store-pay-secure-sticky"
-                aria-label="Secured by Razorpay"
+                aria-label="Secured by Dodo Payments"
               >
                 <Lock className="size-3 shrink-0 text-[var(--store-accent)]" />
                 <span>Secured by</span>
-                <RazorpayLogo className="store-razorpay-logo-sm" />
+                <DodoLogo className="store-dodo-logo-sm" />
               </div>
             )}
           </div>

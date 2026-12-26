@@ -2,10 +2,11 @@ import { Check, Plus, ShieldCheck, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ProductStars } from "@/components/store/product-stars";
+import { UsPaymentMethods } from "@/components/store/shared/us-payment-methods";
 import { StoreFinalCtaBuyButton } from "@/components/store/store-buy-cta-button";
 import { cloudinaryDeliveryUrl } from "@/lib/store/cloudinary";
 import type { StoreProductContent } from "@/lib/store/product-content";
-import { formatReviewCount } from "@/lib/store/product-format";
+import { formatMoney, formatReviewCount } from "@/lib/store/product-format";
 
 import { SampleReelsCarousel } from "./sample-reels-carousel";
 
@@ -469,31 +470,24 @@ export function SampleProductDetails({
               <span className="inline-flex items-center gap-2">
                 <span>Get Instant Access</span>
                 <span className="font-black text-white">
-                  {product.currencySymbol}{product.price}
+                  {formatMoney(product.price, product.currencySymbol)}
                 </span>
-                <del
-                  className="line-through decoration-white text-white/80 text-xs sm:text-sm font-bold"
-                  style={{
-                    textDecoration: "line-through",
-                    textDecorationThickness: "2px",
-                    textDecorationColor: "#ffffff",
-                  }}
-                >
-                  ₹4,999
-                </del>
+                {product.compareAtPrice != null ? (
+                  <del
+                    className="line-through decoration-white text-white/80 text-xs sm:text-sm font-bold"
+                    style={{
+                      textDecoration: "line-through",
+                      textDecorationThickness: "2px",
+                      textDecorationColor: "#ffffff",
+                    }}
+                  >
+                    {formatMoney(product.compareAtPrice, product.currencySymbol)}
+                  </del>
+                ) : null}
               </span>
             </StoreFinalCtaBuyButton>
             <div className="flex justify-center items-center pt-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={cloudinaryDeliveryUrl(
-                  "https://res.cloudinary.com/ntv0bhpy/image/upload/v1793718383/image-removebg-preview_5.png",
-                  { width: 700, quality: "good" },
-                )}
-                alt="Supported Payment Methods: UPI, Google Pay, PhonePe, Cards, NetBanking"
-                loading="lazy"
-                className="h-auto w-auto max-w-[190px] sm:max-w-[220px] max-h-5 object-contain"
-              />
+              <UsPaymentMethods />
             </div>
             <p className="store-final-cta-note">{product.footerNote}</p>
           </div>

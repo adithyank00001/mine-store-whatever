@@ -54,11 +54,11 @@ export function ProductExploreModal({
           <X className="size-4" />
         </button>
         <p className="store-explore-modal-title">
-          🟡 Restocking Licenses Soon (₹{exploreProduct.price})
+          🟡 Restocking Licenses Soon (${exploreProduct.price})
         </p>
-        <p>This standalone database licenses will be restocked soon.</p>
+        <p>This standalone database license will be restocked soon.</p>
         <p className="store-explore-modal-warning">
-          ⚠️ WARNING: The All-India Database currently includes this for just ₹
+          ⚠️ WARNING: The Bundle currently includes this for just $
           {bundlePrice}. This is a flash sale and ending soon.
         </p>
         <div className="store-explore-modal-actions">
@@ -67,7 +67,7 @@ export function ProductExploreModal({
             className="store-btn-primary shop-oos-btn"
             onClick={onGetBundle}
           >
-            Get it in the ₹{bundlePrice} Bundle
+            Get it in the ${bundlePrice} Bundle
             <ChevronRight className="size-4" />
           </button>
           <button

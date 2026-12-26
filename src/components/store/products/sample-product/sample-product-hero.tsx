@@ -6,12 +6,12 @@ import { Check, CircleCheck, Lock, ShieldCheck, ZoomIn } from "lucide-react";
 
 import { ProductImage } from "@/components/store/product-image";
 import { ProductStars } from "@/components/store/product-stars";
-import { RazorpayLogo } from "@/components/store/shared/razorpay-logo";
+import { DodoLogo } from "@/components/store/shared/dodo-logo";
+import { UsPaymentMethods } from "@/components/store/shared/us-payment-methods";
 import { StoreBuyCtaButton } from "@/components/store/store-buy-cta-button";
 import { useProductCheckout } from "@/lib/store/hooks/use-product-checkout";
 import type { StoreProductConfig } from "@/lib/store/product-content";
 import { formatMoney, formatReviewCount } from "@/lib/store/product-format";
-import { cloudinaryDeliveryUrl } from "@/lib/store/cloudinary";
 import { cn } from "@/lib/utils";
 
 const ProductImageZoomLightbox = dynamic(
@@ -305,18 +305,20 @@ export function SampleProductHero({ product }: Props) {
                   <span className="inline-flex items-center gap-2">
                     <span>Get Instant Access</span>
                     <span className="font-black text-white">
-                      {product.currencySymbol}{product.price}
+                      {formatMoney(unitPrice, product.currencySymbol)}
                     </span>
-                    <del
-                      className="line-through decoration-white text-white/80 text-xs sm:text-sm font-bold"
-                      style={{
-                        textDecoration: "line-through",
-                        textDecorationThickness: "2px",
-                        textDecorationColor: "#ffffff",
-                      }}
-                    >
-                      ₹4,999
-                    </del>
+                    {product.compareAtPrice != null ? (
+                      <del
+                        className="line-through decoration-white text-white/80 text-xs sm:text-sm font-bold"
+                        style={{
+                          textDecoration: "line-through",
+                          textDecorationThickness: "2px",
+                          textDecorationColor: "#ffffff",
+                        }}
+                      >
+                        {formatMoney(product.compareAtPrice, product.currencySymbol)}
+                      </del>
+                    ) : null}
                   </span>
                 )}
               </StoreBuyCtaButton>
@@ -327,24 +329,15 @@ export function SampleProductHero({ product }: Props) {
               </p>
             ) : null}
 
-            {/* Supported Payment Systems: UPI, Cards, NetBanking */}
+            {/* Supported Payment Systems: Cards, Apple Pay, Google Pay */}
             <div className="flex justify-center items-center pt-0.5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={cloudinaryDeliveryUrl(
-                  "https://res.cloudinary.com/ntv0bhpy/image/upload/v1793718383/image-removebg-preview_5.png",
-                  { width: 700, quality: "good" },
-                )}
-                alt="Supported Payment Methods: UPI, Google Pay, PhonePe, Cards, NetBanking"
-                loading="lazy"
-                className="h-auto w-auto max-w-[190px] sm:max-w-[220px] max-h-5 object-contain"
-              />
+              <UsPaymentMethods />
             </div>
 
-            <div className="store-pay-secure !mt-1" aria-label="Secured by Razorpay">
+            <div className="store-pay-secure !mt-1" aria-label="Secured by Dodo Payments">
               <Lock className="size-3.5 shrink-0 text-emerald-600" />
               <span>Secured by</span>
-              <RazorpayLogo />
+              <DodoLogo />
             </div>
 
             {/* Quick Trust Badges Grid right below CTA */}
@@ -359,9 +352,9 @@ export function SampleProductHero({ product }: Props) {
               <div className="rounded-xl border border-slate-200/90 bg-white/90 p-2.5 sm:p-3 shadow-xs flex flex-col items-center justify-center gap-0.5">
                 <span className="text-base sm:text-lg">🔒</span>
                 <span className="text-[11px] sm:text-xs font-bold text-slate-800 leading-tight">
-                  Safe & Secure
+                  Safe &amp; Secure
                 </span>
-                <span className="text-[10px] text-slate-500 hidden sm:inline">Razorpay Checkout</span>
+                <span className="text-[10px] text-slate-500 hidden sm:inline">Dodo Payments</span>
               </div>
               <div className="rounded-xl border border-slate-200/90 bg-white/90 p-2.5 sm:p-3 shadow-xs flex flex-col items-center justify-center gap-0.5">
                 <span className="text-base sm:text-lg">♾️</span>
@@ -417,18 +410,20 @@ export function SampleProductHero({ product }: Props) {
                 <span className="inline-flex items-center gap-2">
                   <span>Get Instant Access</span>
                   <span className="font-black text-white">
-                    {product.currencySymbol}{product.price}
+                    {formatMoney(unitPrice, product.currencySymbol)}
                   </span>
-                  <del
-                    className="line-through decoration-white text-white/80 text-xs sm:text-sm font-bold"
-                    style={{
-                      textDecoration: "line-through",
-                      textDecorationThickness: "2px",
-                      textDecorationColor: "#ffffff",
-                    }}
-                  >
-                    ₹4,999
-                  </del>
+                  {product.compareAtPrice != null ? (
+                    <del
+                      className="line-through decoration-white text-white/80 text-xs sm:text-sm font-bold"
+                      style={{
+                        textDecoration: "line-through",
+                        textDecorationThickness: "2px",
+                        textDecorationColor: "#ffffff",
+                      }}
+                    >
+                      {formatMoney(product.compareAtPrice, product.currencySymbol)}
+                    </del>
+                  ) : null}
                 </span>
               )}
             </StoreBuyCtaButton>
@@ -442,11 +437,11 @@ export function SampleProductHero({ product }: Props) {
             ) : (
               <div
                 className="store-pay-secure store-pay-secure-sticky"
-                aria-label="Secured by Razorpay"
+                aria-label="Secured by Dodo Payments"
               >
                 <Lock className="size-3 shrink-0 text-[var(--store-accent)]" />
                 <span>Secured by</span>
-                <RazorpayLogo className="store-razorpay-logo-sm" />
+                <DodoLogo className="store-dodo-logo-sm" />
               </div>
             )}
           </div>

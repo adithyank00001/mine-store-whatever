@@ -24,11 +24,11 @@ export const sampleProduct: StoreProductConfig = {
   },
   driveDownloadUrl: null,
 
-  // ---------- Price (Razorpay charges this) ----------
-  price: 99,
-  compareAtPrice: 4999,
-  currency: "INR",
-  currencySymbol: "₹",
+  // ---------- Price (Dodo Payments charges this) ----------
+  price: 4.99,
+  compareAtPrice: 49.99,
+  currency: "USD",
+  currencySymbol: "$",
 
   // ---------- Top of page ----------
   brandName: "Verified Seller",
@@ -51,9 +51,9 @@ export const sampleProduct: StoreProductConfig = {
     "Organized niche-based content collection",
     "Suitable for both beginners and experienced creators",
     {
-      text: "100+ EXCLUSIVE BONUS INCLUDED (Worth ₹10,000+)",
+      text: "100+ EXCLUSIVE BONUSES INCLUDED (Worth $199+)",
       badge: "🎁 100+ Free Bonus",
-      worth: "WORTH ₹10,000+",
+      worth: "WORTH $199+",
     },
   ],
 
@@ -84,8 +84,8 @@ export const sampleProduct: StoreProductConfig = {
       description: "Direct Drive link access generated on screen & emailed instantly",
     },
     {
-      title: "Secure Razorpay Checkout",
-      description: "UPI, Cards, NetBanking & Wallets accepted",
+      title: "Secure Dodo Checkout",
+      description: "Cards, Apple Pay & Google Pay accepted",
     },
     {
       title: "Lifetime Access & No Watermarks",
@@ -139,21 +139,21 @@ export const sampleProduct: StoreProductConfig = {
   // ---------- Reviews ----------
   reviews: [
     {
-      name: "Arjun Verma",
+      name: "Jordan Brooks",
       avatar: "https://res.cloudinary.com/ntv0bhpy/image/upload/v1790439875/516376111_18118412191469225_9053000860615643889_n.jpg",
-      quote: "Thought it would be trash for 99rs, but the clips are super clean with zero watermarks. Posted few videos started getting views. highly recommended.",
+      quote: "Thought it would be low quality for $4.99, but the clips are super clean with zero watermarks. Posted a few shorts and already started getting views. Highly recommended.",
       rating: 5,
     },
     {
-      name: "Vikram Patel",
+      name: "Tyler Reed",
       avatar: "https://res.cloudinary.com/ntv0bhpy/image/upload/v1790439874/817624785_18287670310291560_7545176636510048760_n_1.jpg",
-      quote: "Saves me hours every day for my fitness pages. The drive is organized perfectly. I just download, add a trending audio, and post. Best 99rs spent.",
+      quote: "Saves me hours every day for my theme pages. The Drive folder is organized perfectly—I just download, add trending audio, and post. Best $4.99 spent.",
       rating: 5,
     },
     {
-      name: "Rohan Mehta",
+      name: "Chris Dawson",
       avatar: "https://res.cloudinary.com/ntv0bhpy/image/upload/v1790439874/689904829_18214659865324120_515257737182865226_n_1.jpg",
-      quote: "Great product! at first it Sounded like a scam for 99rs lol, but the Drive link popped up instantly after payment. The luxury folder is crazy good for theme pages.",
+      quote: "Great bundle! At first $4.99 sounded too good to be true, but the download unlocked right after payment. The luxury and supercar folders are awesome for faceless channels.",
       rating: 5,
     },
   ],
@@ -170,22 +170,22 @@ export const sampleProduct: StoreProductConfig = {
     {
       question: "How do I get the reels?",
       answer:
-        "Right after payment you receive your instant Google Drive link on screen. We also WhatsApp and email you the Drive link.",
+        "Right after payment, your download unlocks immediately on screen and we also email your PDF access package right away.",
     },
     {
       question: "Are these reels really copyright-free?",
       answer:
-        "Yes. Every reel in the vault is copyright-free for you to use - post it on Instagram, YouTube Shorts, Facebook, Moj, Josh or client pages you manage. The only thing not allowed is reselling or sharing the vault itself.",
+        "Yes. Every reel in the vault is copyright-free for you to use—post on Instagram Reels, YouTube Shorts, TikTok, Facebook, or client pages you manage. The only thing not allowed is reselling or sharing the vault itself.",
     },
     {
       question: "How often are new reels added?",
       answer:
-        "Every week. New reels land in the same Google Drive folder, and you get every one of them free - no extra payment, ever.",
+        "Every week. New reels land in the same Google Drive folder, and you get every one of them free—no extra payment, ever.",
     },
     {
       question: "Is this a subscription?",
       answer:
-        "No. ₹99 once - and the weekly new reels are included free, forever.",
+        "No. Pay $4.99 once—and weekly new reels are included free, forever.",
     },
     {
       question: "Do I need any edits to upload?",
@@ -205,9 +205,9 @@ export const sampleProduct: StoreProductConfig = {
   },
 
   // ---------- Buttons ----------
-  buyButtonLabel: "Get Instant Access ₹99 ₹4,999",
-  stickyBuyButtonLabel: "Get Instant Access ₹99 ₹4,999",
+  buyButtonLabel: "Get Instant Access $4.99 $49.99",
+  stickyBuyButtonLabel: "Get Instant Access $4.99 $49.99",
   secondaryButtonLabel: "Add to cart",
   buyUrl: "#buy",
-  footerNote: "Pay securely with Razorpay · Instant Google Drive access after payment",
+  footerNote: "Pay securely with Dodo Payments · Instant download after payment",
 };

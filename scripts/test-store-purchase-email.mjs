@@ -26,7 +26,7 @@ const text = [
   "",
   "Thank you very much for your purchase of 15,000+ Printable Kids Learning Bundle!",
   "",
-  "Amount: INR 497",
+  "Amount: USD 9.99",
   `Payment ID: ${paymentId}`,
   "",
   "Your 15,000+ printable kids worksheets & activities bundle PDF is attached to this email.",

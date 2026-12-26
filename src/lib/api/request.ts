@@ -15,7 +15,7 @@ function categorizeError(error: unknown): ErrorCategory {
 
   if (error instanceof Error) {
     const message = error.message.toLowerCase();
-    if (message.includes("payment") || message.includes("razorpay") || message.includes("dodo")) {
+    if (message.includes("payment") || message.includes("dodo")) {
       return "payment";
     }
     if (message.includes("supabase") || message.includes("database")) {

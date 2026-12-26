@@ -17,10 +17,14 @@ type MetaPixelPurchaseProps = {
   orderId?: string | null;
   /** Buyer email for Advanced Matching before Purchase. */
   email?: string | null;
-  /** Buyer phone from Razorpay (when available). */
+  /** Buyer phone from Dodo (when available). */
   phone?: string | null;
-  /** Buyer name from Razorpay (when available). */
+  /** Buyer name from Dodo (when available). */
   fullName?: string | null;
+  country?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
 };
 
 function splitName(fullName: string | null | undefined): {
@@ -49,6 +53,10 @@ export function MetaPixelPurchase({
   email,
   phone,
   fullName,
+  country,
+  city,
+  state,
+  zip,
 }: MetaPixelPurchaseProps) {
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -66,20 +74,33 @@ export function MetaPixelPurchase({
     }
 
     const quantity = numItems ?? 1;
-    const purchaseValue = value ?? 397;
+    const purchaseValue = value ?? 9.99;
     const itemPrice = quantity > 0 ? purchaseValue / quantity : purchaseValue;
     const ids = contentIds?.length ? contentIds : undefined;
     const { fn, ln } = splitName(fullName);
     const externalIds = [trimmedEventId, orderId?.trim()]
       .filter((id): id is string => Boolean(id));
+    const resolvedCountry = country?.trim().toLowerCase() || "us";
 
-    if (email || phone || fn || ln || externalIds.length > 0) {
+    if (
+      email ||
+      phone ||
+      fn ||
+      ln ||
+      city ||
+      state ||
+      zip ||
+      externalIds.length > 0
+    ) {
       setPixelUserData({
         ...(email ? { em: email } : {}),
         ...(phone ? { ph: phone } : {}),
         ...(fn ? { fn } : {}),
         ...(ln ? { ln } : {}),
-        country: "in",
+        ...(city ? { ct: city } : {}),
+        ...(state ? { st: state } : {}),
+        ...(zip ? { zp: zip } : {}),
+        country: resolvedCountry,
         ...(externalIds.length > 0 ? { external_id: externalIds } : {}),
       });
     }
@@ -90,16 +111,14 @@ export function MetaPixelPurchase({
       // Cookie write must never break Purchase tracking.
     }
 
-    const isKids = ids?.some(
-      (id) => id === "kids-bundle" || id === "pan-india-leads-2026",
-    );
+    const isKids = ids?.some((id) => id === "kids-bundle");
     const contentCategory = isKids ? "kids_learning_bundle" : "digital_content";
 
     track(
       "Purchase",
       {
         value: purchaseValue,
-        currency: currency ?? "USD",
+        currency: (currency ?? "USD").toUpperCase(),
         ...(contentName ? { content_name: contentName } : {}),
         ...(ids
           ? {
@@ -120,8 +139,10 @@ export function MetaPixelPurchase({
     );
     window.sessionStorage.setItem(storageKey, "1");
   }, [
+    city,
     contentIds,
     contentName,
+    country,
     currency,
     email,
     eventId,
@@ -129,7 +150,9 @@ export function MetaPixelPurchase({
     numItems,
     orderId,
     phone,
+    state,
     value,
+    zip,
   ]);
 
   return null;

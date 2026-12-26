@@ -7,6 +7,7 @@ const STORE_PRODUCT_NAME = "15,000+ Printable Kids Learning Bundle";
 
 function storeContentPayload(input: {
   value: number;
+  currency?: string;
   quantity?: number;
   contentName?: string;
   contentIds?: string[];
@@ -14,16 +15,15 @@ function storeContentPayload(input: {
   const quantity = input.quantity ?? 1;
   const contentIds = input.contentIds ?? [STORE_PRODUCT_ID];
   const contentName = input.contentName ?? STORE_PRODUCT_NAME;
+  const currency = (input.currency ?? "USD").toUpperCase();
   const itemPrice = quantity > 0 ? input.value / quantity : input.value;
 
-  const isKids = contentIds.some(
-    (id) => id === "kids-bundle" || id === "pan-india-leads-2026",
-  );
+  const isKids = contentIds.some((id) => id === "kids-bundle");
   const contentCategory = isKids ? "kids_learning_bundle" : "digital_content";
 
   return {
     value: input.value,
-    currency: "INR" as const,
+    currency,
     num_items: quantity,
     content_name: contentName,
     content_ids: contentIds,
@@ -39,7 +39,7 @@ function storeContentPayload(input: {
 
 /**
  * Product page viewed — Pixel + CAPI ViewContent (same event_id).
- * Fire once when the Kids Learning Bundle product page loads.
+ * Fires once when a product page loads.
  */
 export function trackStoreViewContent(input?: {
   value?: number;
@@ -47,24 +47,22 @@ export function trackStoreViewContent(input?: {
   contentName?: string;
   contentIds?: string[];
 }): void {
-  const value = input?.value ?? 397;
-  const currency = input?.currency ?? "INR";
+  const value = input?.value ?? 9.99;
+  const currency = (input?.currency ?? "USD").toUpperCase();
   const payload = storeContentPayload({
     value,
+    currency,
     quantity: 1,
     contentName: input?.contentName,
     contentIds: input?.contentIds,
   });
-  trackPixelAndCapi("ViewContent", {
-    ...payload,
-    currency,
-  });
+  trackPixelAndCapi("ViewContent", payload);
 }
 
 /**
- * InitiateCheckout — fire when buyer clicks Download / buy CTA.
+ * InitiateCheckout — fire when buyer clicks buy CTA.
  * Sends product + money + cookies/IP via Pixel + CAPI.
- * Email/phone come later from Razorpay on Purchase (stronger match).
+ * Email/billing come later from Dodo Payments on Purchase (stronger match).
  */
 export function trackStoreInitiateCheckout(input: {
   value: number;
@@ -72,16 +70,17 @@ export function trackStoreInitiateCheckout(input: {
   quantity?: number;
   contentName?: string;
   contentIds?: string[];
-  /** Optional — only if already known before Razorpay. */
+  /** Optional — only if already known before Dodo checkout. */
   email?: string | null;
 }): void {
   const email = input.email ? normalizeStoreEmail(input.email) : "";
   if (email) {
-    setPixelUserData({ em: email });
+    setPixelUserData({ em: email, country: "us" });
   }
 
   const payload = storeContentPayload({
     value: input.value,
+    currency: (input.currency ?? "USD").toUpperCase(),
     quantity: input.quantity,
     contentName: input.contentName,
     contentIds: input.contentIds,
@@ -89,10 +88,7 @@ export function trackStoreInitiateCheckout(input: {
 
   trackPixelAndCapi(
     "InitiateCheckout",
-    {
-      ...payload,
-      currency: input.currency ?? "INR",
-    },
+    payload,
     undefined,
     email ? { email } : undefined,
   );
@@ -104,14 +100,24 @@ export function trackStoreInitiateCheckout(input: {
 export function attachStoreCheckoutEmail(emailRaw: string): void {
   const email = normalizeStoreEmail(emailRaw);
   if (!email) return;
-  setPixelUserData({ em: email });
+  setPixelUserData({ em: email, country: "us" });
 }
 
 /** Shop homepage “view product” intent (soft signal before product PageView). */
-export function trackStoreHomeProductClick(): void {
+export function trackStoreHomeProductClick(input?: {
+  value?: number;
+  currency?: string;
+  contentName?: string;
+  contentIds?: string[];
+}): void {
   trackPixelAndCapi("ViewContent", {
-    ...storeContentPayload({ value: 397, quantity: 1 }),
-    currency: "INR",
+    ...storeContentPayload({
+      value: input?.value ?? 9.99,
+      currency: input?.currency ?? "USD",
+      quantity: 1,
+      contentName: input?.contentName,
+      contentIds: input?.contentIds,
+    }),
     content_category: "shop_home_cta",
   });
 }

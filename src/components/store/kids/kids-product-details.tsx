@@ -106,7 +106,8 @@ export function KidsProductDetails({
                           <>
                             {" "}
                             <span className="store-category-value">
-                              Value : Rs {item.value}
+                              Value: {product.currencySymbol}
+                              {item.value}
                             </span>
                           </>
                         ) : null}
@@ -171,7 +172,7 @@ export function KidsProductDetails({
               <span className="hidden sm:inline text-amber-300">•</span>
 
               <p className="text-xs sm:text-sm font-extrabold text-amber-950 tracking-tight">
-                Trusted by 2400+ Happy Indian Parents &amp; 200+ Pre-Schools
+                Trusted by 2,400+ Happy Parents &amp; 200+ Pre-Schools
               </p>
             </div>
 

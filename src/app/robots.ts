@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
       disallow: [
         "/api/",
         "/store/downloads/",
+        "/store/success",
         "/api/store/download",
       ],
     },

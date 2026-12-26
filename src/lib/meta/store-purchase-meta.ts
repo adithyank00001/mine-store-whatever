@@ -6,6 +6,11 @@ type StorePurchaseMetaInput = {
   email?: string | null;
   phone?: string | null;
   fullName?: string | null;
+  country?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
+  externalIds?: string[] | null;
   productSlug: string;
   productTitle: string;
   value: number;
@@ -14,21 +19,27 @@ type StorePurchaseMetaInput = {
 };
 
 /**
- * Max useful Meta customer match fields from what we already have
- * (Razorpay + India store). No invented city/state/zip.
+ * Max useful Meta customer match fields from Dodo Payments & checkout data.
  */
 export function buildStorePurchaseCustomer(
   input: StorePurchaseMetaInput,
 ): MetaCustomerInfo {
-  const externalIds = [input.paymentId, input.orderId]
-    .map((id) => (typeof id === "string" ? id.trim() : ""))
-    .filter(Boolean);
+  const externalIds = Array.from(
+    new Set(
+      [input.paymentId, input.orderId, ...(input.externalIds ?? [])]
+        .map((id) => (typeof id === "string" ? id.trim() : ""))
+        .filter(Boolean),
+    ),
+  );
 
   return {
     email: input.email ?? null,
     phone: input.phone ?? null,
     fullName: input.fullName?.trim() || null,
-    country: "in",
+    country: input.country?.trim() || "us",
+    ...(input.city?.trim() ? { city: input.city.trim() } : {}),
+    ...(input.state?.trim() ? { state: input.state.trim() } : {}),
+    ...(input.zip?.trim() ? { zip: input.zip.trim() } : {}),
     ...(externalIds.length > 0 ? { externalIds } : {}),
   };
 }
@@ -40,12 +51,10 @@ export function buildStorePurchaseCustomData(input: StorePurchaseMetaInput) {
   const quantity = Math.max(1, input.quantity || 1);
   const value = input.value;
   const itemPrice = quantity > 0 ? value / quantity : value;
-  const currency = (input.currency || "INR").toUpperCase();
+  const currency = (input.currency || "USD").toUpperCase();
   const orderId = input.orderId?.trim() || input.paymentId;
 
-  const isKids =
-    input.productSlug === "kids-bundle" ||
-    input.productSlug === "pan-india-leads-2026";
+  const isKids = input.productSlug === "kids-bundle";
   const contentCategory = isKids ? "kids_learning_bundle" : "digital_content";
 
   return {

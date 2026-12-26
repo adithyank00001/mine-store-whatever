@@ -64,8 +64,8 @@ export default function TermsOfServicePage() {
       <LegalSection>
         <LegalH2>3. Payments; Dodo Payments; taxes</LegalH2>
         <LegalP>
-          Prices displayed on our product pages are denominated in the currency shown
-          on the product page or at checkout and are payable through our authorized
+          Prices displayed on our product pages are denominated in US Dollars (USD) or as
+          otherwise stated on the product page or at checkout and are payable through our authorized
           payment provider, Dodo Payments. By authorizing payment, you also accept
           Dodo Payments&apos; applicable user terms. We do not store full credit or
           debit card details on our servers. Applicable taxes or processing fees

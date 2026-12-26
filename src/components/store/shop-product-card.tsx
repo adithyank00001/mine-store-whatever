@@ -121,7 +121,12 @@ export function ShopProductCard({ product }: { product: CatalogProduct }) {
         className={cn("shop-card", product.topSelling && "shop-card-featured")}
         onClick={() => {
           if (product.topSelling) {
-            trackStoreHomeProductClick();
+            trackStoreHomeProductClick({
+              value: product.price,
+              currency: product.currencySymbol === "$" ? "USD" : "USD",
+              contentName: product.title,
+              contentIds: [product.id],
+            });
           }
         }}
       >

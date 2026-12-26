@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 
@@ -10,19 +11,19 @@ import {
 } from "@/lib/meta/store-purchase-meta";
 import { getStoreDownloadForSlug } from "@/lib/store/download";
 import { storeProduct } from "@/lib/store/product-content";
-import {
-  getPaidPurchaseByDownloadToken,
-  getPaidPurchaseByPaymentId,
-  getMetaAttributionFromPurchase,
-} from "@/lib/store/purchases";
-import {
-  metaAttributionFromMetadata,
-  type MetaAttribution,
-} from "@/lib/meta/attribution";
 import { sendStorePurchaseEmail } from "@/lib/store/send-purchase-email";
 import { verifyStoreDodoPayment } from "@/lib/store/verify-dodo-payment";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Order Confirmed | ByePanda",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+  },
+};
 
 /** Success-page email is only a short backup; late revisits must not re-send (Resend idempotency ~24h). */
 const SUCCESS_EMAIL_BACKUP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
@@ -30,27 +31,10 @@ const SUCCESS_EMAIL_BACKUP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 type Props = {
   searchParams: Promise<{
     payment_id?: string;
+    session_id?: string;
+    checkout_session_id?: string;
     status?: string;
-    token?: string;
   }>;
-};
-
-type StoreSuccessView = {
-  ok: true;
-  paymentId: string;
-  orderId: string | null;
-  email: string | null;
-  phone: string | null;
-  customerName: string | null;
-  productTitle: string;
-  productSlug: string;
-  value: number;
-  currency: string;
-  quantity: number;
-  downloadHref: string;
-  /** From store_purchases.paid_at. Null for legacy Dodo success (keep backup send). */
-  paidAt: string | null;
-  attribution?: MetaAttribution;
 };
 
 function isPaidRecently(paidAt: string | null): boolean {
@@ -63,84 +47,20 @@ function isPaidRecently(paidAt: string | null): boolean {
 export default async function StoreSuccessPage({ searchParams }: Props) {
   const params = await searchParams;
   const paymentIdParam = params.payment_id?.trim() ?? "";
-  const token = params.token?.trim() ?? "";
+  const sessionIdParam =
+    params.session_id?.trim() || params.checkout_session_id?.trim() || "";
   const status = params.status?.trim() ?? "";
 
-  let verification: StoreSuccessView | { ok: false } = { ok: false };
+  const verification =
+    paymentIdParam || sessionIdParam
+      ? await verifyStoreDodoPayment({
+          paymentId: paymentIdParam,
+          sessionId: sessionIdParam,
+          status: status || undefined,
+        })
+      : ({ ok: false, reason: "missing_payment_id" } as const);
 
-  if (token) {
-    const purchase = await getPaidPurchaseByDownloadToken(token);
-    if (purchase) {
-      const paymentId = purchase.razorpay_payment_id ?? paymentIdParam;
-      const storedAttribution = metaAttributionFromMetadata(
-        getMetaAttributionFromPurchase(purchase),
-      );
-      verification = {
-        ok: true,
-        paymentId,
-        orderId: purchase.razorpay_order_id,
-        email: purchase.customer_email,
-        phone: purchase.customer_phone,
-        customerName: purchase.customer_name,
-        productTitle: purchase.product_title,
-        productSlug: purchase.product_slug,
-        value: purchase.amount_paise / 100,
-        currency: (purchase.currency || "INR").toUpperCase(),
-        quantity: purchase.quantity,
-        downloadHref: `/api/store/download?token=${encodeURIComponent(token)}`,
-        paidAt: purchase.paid_at ?? null,
-        attribution: storedAttribution,
-      };
-    }
-  }
-
-  if (!verification.ok && paymentIdParam) {
-    const purchase = await getPaidPurchaseByPaymentId(paymentIdParam);
-    if (purchase?.download_token) {
-      const storedAttribution = metaAttributionFromMetadata(
-        getMetaAttributionFromPurchase(purchase),
-      );
-      verification = {
-        ok: true,
-        paymentId: purchase.razorpay_payment_id ?? paymentIdParam,
-        orderId: purchase.razorpay_order_id,
-        email: purchase.customer_email,
-        phone: purchase.customer_phone,
-        customerName: purchase.customer_name,
-        productTitle: purchase.product_title,
-        productSlug: purchase.product_slug,
-        value: purchase.amount_paise / 100,
-        currency: (purchase.currency || "INR").toUpperCase(),
-        quantity: purchase.quantity,
-        downloadHref: `/api/store/download?token=${encodeURIComponent(purchase.download_token)}`,
-        paidAt: purchase.paid_at ?? null,
-        attribution: storedAttribution,
-      };
-    } else {
-      // Legacy Dodo success links still work.
-      const dodo = await verifyStoreDodoPayment({
-        paymentId: paymentIdParam,
-        status: status || "succeeded",
-      });
-      if (dodo.ok) {
-        verification = {
-          ok: true,
-          paymentId: dodo.paymentId,
-          orderId: null,
-          email: dodo.email,
-          phone: null,
-          customerName: dodo.customer?.fullName ?? null,
-          productTitle: dodo.productTitle,
-          productSlug: dodo.productSlug,
-          value: dodo.value,
-          currency: dodo.currency,
-          quantity: dodo.quantity,
-          downloadHref: `/api/store/download?payment_id=${encodeURIComponent(dodo.paymentId)}`,
-          paidAt: null,
-        };
-      }
-    }
-  }
+  const isProcessing = !verification.ok && verification.reason === "processing";
 
   const requestHeaders = await headers();
   const origin = serverEnv.appUrl.replace(/\/+$/, "") || "http://localhost:3000";
@@ -149,37 +69,35 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
     : false;
 
   if (verification.ok) {
+    const customerName = verification.customer?.fullName ?? null;
+    const customerPhone = verification.customer?.phone ?? null;
+    const metaInput = {
+      paymentId: verification.paymentId,
+      orderId: verification.paymentId,
+      email: verification.email,
+      phone: customerPhone,
+      fullName: customerName,
+      country: verification.customer?.country ?? "us",
+      city: verification.customer?.city ?? null,
+      state: verification.customer?.state ?? null,
+      zip: verification.customer?.zip ?? null,
+      externalIds: verification.customer?.externalIds ?? null,
+      productSlug: verification.productSlug,
+      productTitle: verification.productTitle,
+      value: verification.value,
+      currency: verification.currency,
+      quantity: verification.quantity,
+    };
+
     await Promise.all([
       sendPurchaseEventFromPageRequest({
         paymentId: verification.paymentId,
         email: verification.email,
-        customer: buildStorePurchaseCustomer({
-          paymentId: verification.paymentId,
-          orderId: verification.orderId,
-          email: verification.email,
-          phone: verification.phone,
-          fullName: verification.customerName,
-          productSlug: verification.productSlug,
-          productTitle: verification.productTitle,
-          value: verification.value,
-          currency: verification.currency,
-          quantity: verification.quantity,
-        }),
+        customer: buildStorePurchaseCustomer(metaInput),
         eventSourceUrl: `${origin}/store/success`,
         requestHeaders,
         attribution: verification.attribution,
-        customData: buildStorePurchaseCustomData({
-          paymentId: verification.paymentId,
-          orderId: verification.orderId,
-          email: verification.email,
-          phone: verification.phone,
-          fullName: verification.customerName,
-          productSlug: verification.productSlug,
-          productTitle: verification.productTitle,
-          value: verification.value,
-          currency: verification.currency,
-          quantity: verification.quantity,
-        }),
+        customData: buildStorePurchaseCustomData(metaInput),
       }),
       // Backup only while purchase is fresh. Late revisits skip email
       // (Resend idempotency expires ~24h and was causing duplicate sends).
@@ -188,6 +106,7 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
             toEmail: verification.email,
             paymentId: verification.paymentId,
             productSlug: verification.productSlug,
+            customerName,
             productTitle: verification.productTitle,
             value: verification.value,
             currency: verification.currency,
@@ -196,8 +115,18 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
     ]);
   }
 
+  const refreshQuery = new URLSearchParams();
+  if (paymentIdParam) refreshQuery.set("payment_id", paymentIdParam);
+  if (sessionIdParam) refreshQuery.set("session_id", sessionIdParam);
+  if (status) refreshQuery.set("status", status);
+  const refreshHref = refreshQuery.toString()
+    ? `/store/success?${refreshQuery.toString()}`
+    : "/store/success";
+
   return (
     <div className="store-root min-h-full">
+      {isProcessing ? <meta httpEquiv="refresh" content="3" /> : null}
+
       {verification.ok ? (
         <MetaPixelPurchase
           eventId={verification.paymentId}
@@ -206,10 +135,14 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
           contentName={verification.productTitle}
           contentIds={[verification.productSlug]}
           numItems={verification.quantity}
-          orderId={verification.orderId}
+          orderId={verification.paymentId}
           email={verification.email}
-          phone={verification.phone}
-          fullName={verification.customerName}
+          phone={verification.customer?.phone ?? null}
+          fullName={verification.customer?.fullName ?? null}
+          country={verification.customer?.country ?? "us"}
+          city={verification.customer?.city ?? null}
+          state={verification.customer?.state ?? null}
+          zip={verification.customer?.zip ?? null}
         />
       ) : null}
 
@@ -227,19 +160,29 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
               {verification.email && paidRecently ? (
                 <p className="mt-3 text-sm text-[var(--store-muted)]">
                   We also emailed the PDF to{" "}
-                  <strong>{verification.email}</strong>. Check inbox (and
-                  spam).
+                  <strong>{verification.email}</strong>. Check your inbox (and
+                  spam folder).
                 </p>
               ) : null}
 
               <div className="mt-8 space-y-3">
                 <a
                   className="store-btn-primary"
-                  href={verification.downloadHref}
+                  href={`/api/store/download?payment_id=${encodeURIComponent(verification.paymentId)}`}
                   download
                 >
                   Download PDF package
                 </a>
+                {verification.driveDownloadUrl ? (
+                  <a
+                    className="store-btn-secondary inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold"
+                    href={verification.driveDownloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open Google Drive Backup
+                  </a>
+                ) : null}
               </div>
 
               <p className="mt-6 text-xs text-[var(--store-muted)]">
@@ -248,6 +191,22 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
                 Payment ID: {verification.paymentId}
               </p>
             </>
+          ) : isProcessing ? (
+            <>
+              <p className="store-eyebrow">Confirming payment</p>
+              <h1 className="store-title text-[2rem]">
+                Finalizing your download…
+              </h1>
+              <p className="mt-3 text-[var(--store-muted)]">
+                Your payment is currently processing. This page refreshes
+                automatically every few seconds to unlock your download.
+              </p>
+              <div className="mt-8">
+                <a href={refreshHref} className="store-btn-primary">
+                  Check payment status
+                </a>
+              </div>
+            </>
           ) : (
             <>
               <p className="store-eyebrow">Download locked</p>
@@ -255,7 +214,7 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
               <p className="mt-3 text-[var(--store-muted)]">
                 We could not confirm a paid order for this link. Complete
                 checkout on the product page, or open the success link from your
-                payment email.
+                payment receipt email.
               </p>
               <div className="mt-8">
                 <Link href="/store/product" className="store-btn-primary">

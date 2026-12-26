@@ -147,8 +147,8 @@ export function trackInitiateCheckout(eventSourceUrl?: string): void {
   trackPixelAndCapi(
     "InitiateCheckout",
     {
-      value: 397,
-      currency: "INR",
+      value: 9.99,
+      currency: "USD",
       num_items: 1,
     },
     eventSourceUrl,
@@ -168,8 +168,8 @@ export function trackWhatsAppContact(eventSourceUrl?: string): void {
   trackPixelAndCapi(
     "Contact",
     {
-      value: 397,
-      currency: "INR",
+      value: 9.99,
+      currency: "USD",
       content_name: "WhatsApp CTA",
       content_category: "whatsapp",
     },

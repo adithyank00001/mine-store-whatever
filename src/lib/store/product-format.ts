@@ -11,5 +11,5 @@ export function formatReviewCount(count: number) {
   if (count >= 10000) {
     return `${(count / 1000).toFixed(count % 1000 === 0 ? 0 : 1)}k+`;
   }
-  return `${count.toLocaleString("en-IN")}+`;
+  return `${count.toLocaleString("en-US")}+`;
 }

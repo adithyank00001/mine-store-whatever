@@ -2,55 +2,44 @@ import { readFile } from "fs/promises";
 
 import { NextResponse } from "next/server";
 
+import { assertStoreDownloadRateLimits } from "@/lib/rate-limit";
 import { getStoreDownloadForSlug } from "@/lib/store/download";
-import {
-  getPaidPurchaseByDownloadToken,
-  getPaidPurchaseByPaymentId,
-} from "@/lib/store/purchases";
 import { verifyStoreDodoPayment } from "@/lib/store/verify-dodo-payment";
+import { ApiValidationError } from "@/lib/validation/errors";
+
+export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
+    await assertStoreDownloadRateLimits(request);
+
     const { searchParams } = new URL(request.url);
-    const token = searchParams.get("token")?.trim();
     const paymentId = searchParams.get("payment_id")?.trim();
+    const sessionId =
+      searchParams.get("session_id")?.trim() ||
+      searchParams.get("checkout_session_id")?.trim();
 
-    let allowed = false;
-    /** Empty = live ads product (legacy Dodo purchases). */
-    let productSlug: string | null = null;
-
-    if (token) {
-      const purchase = await getPaidPurchaseByDownloadToken(token);
-      allowed = Boolean(purchase);
-      productSlug = purchase?.product_slug ?? null;
-    } else if (paymentId) {
-      const razorpayPurchase = await getPaidPurchaseByPaymentId(paymentId);
-      if (razorpayPurchase) {
-        allowed = true;
-        productSlug = razorpayPurchase.product_slug;
-      } else {
-        // Legacy Dodo downloads.
-        const verification = await verifyStoreDodoPayment({
-          paymentId,
-          status: "succeeded",
-        });
-        allowed = verification.ok;
-      }
-    } else {
+    if (!paymentId && !sessionId) {
       return NextResponse.json(
-        { ok: false, error: { message: "Missing download token." } },
+        { ok: false, error: { message: "Missing payment verification ID." } },
         { status: 400 },
       );
     }
 
-    if (!allowed) {
+    const verification = await verifyStoreDodoPayment({
+      paymentId,
+      sessionId,
+      status: "succeeded",
+    });
+
+    if (!verification.ok) {
       return NextResponse.json(
         { ok: false, error: { message: "Download not available." } },
         { status: 403 },
       );
     }
 
-    const download = getStoreDownloadForSlug(productSlug);
+    const download = getStoreDownloadForSlug(verification.productSlug);
     if (!download) {
       return NextResponse.json(
         { ok: false, error: { message: "Download not available." } },
@@ -65,18 +54,25 @@ export async function GET(request: Request) {
       headers: {
         "Content-Type": download.contentType,
         "Content-Disposition": `attachment; filename="${download.fileName}"`,
-        "Cache-Control": "no-store",
+        "Cache-Control": "no-store, max-age=0",
+        "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (error) {
     console.error("[store/download]", error);
+    if (error instanceof ApiValidationError) {
+      return NextResponse.json(
+        { ok: false, error: { message: error.message } },
+        { status: error.status },
+      );
+    }
+
     return NextResponse.json(
       {
         ok: false,
         error: {
-          message:
-            error instanceof Error ? error.message : "Download failed.",
+          message: "Download failed.",
         },
       },
       { status: 500 },

@@ -1,6 +1,5 @@
 import "server-only";
 
-import { publicConfig } from "@/lib/config";
 import { serverEnv } from "@/lib/env.server";
 import { FB_PIXEL_ID } from "@/lib/fbpixel";
 import {
@@ -213,8 +212,8 @@ export async function sendPurchaseEvent(
     customer: input.customer,
     attribution,
     customData: {
-      value: 397,
-      currency: "INR",
+      value: 9.99,
+      currency: "USD",
       order_id: input.paymentId,
       ...(input.customData ?? {}),
     },
@@ -310,46 +309,68 @@ export async function trackLtdPurchaseFromPayment(input: {
 }
 
 /**
- * Store digital product Purchase for Dodo webhooks (INR / leads database).
+ * Store digital product Purchase for Dodo webhooks (USD / ByePanda USA store).
  * Never throws.
  */
 export async function trackStorePurchaseFromPayment(input: {
   paymentId: string;
   email?: string | null;
+  phone?: string | null;
   name?: string | null;
   cardHolderName?: string | null;
   dodoCustomerId?: string | null;
   billing?: MetaBillingAddress | null;
   metadata: Record<string, unknown>;
   productCart?: Array<{ product_id: string; quantity: number }> | null;
-  expectedProductId: string;
+  expectedProductId?: string;
+  expectedProductIds?: string[];
+  productSlug?: string;
   value?: number;
   currency?: string;
   contentName?: string;
   contentIds?: string[];
   numItems?: number;
   eventSourceUrl?: string;
+  eventTimeSeconds?: number;
 }): Promise<void> {
   const cart = input.productCart;
-  if (cart?.length) {
-    const isStore = cart.some(
-      (item) => item.product_id === input.expectedProductId,
-    );
+  const allowedIds = new Set(
+    [
+      ...(input.expectedProductIds ?? []),
+      ...(input.expectedProductId ? [input.expectedProductId] : []),
+    ]
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
+  if (cart?.length && allowedIds.size > 0) {
+    const isStore = cart.some((item) => allowedIds.has(item.product_id));
     if (!isStore) {
       return;
     }
   }
 
-  const quantity =
+  const quantity = Math.max(
+    1,
     input.numItems ??
     cart?.reduce((sum, item) => sum + (item.quantity || 1), 0) ??
-    1;
+    1,
+  );
+  const value = input.value ?? 9.99;
+  const currency = (input.currency || "USD").toUpperCase();
+  const contentIds = input.contentIds?.length
+    ? input.contentIds
+    : [input.productSlug || "kids-bundle"];
+  const slug = input.productSlug || contentIds[0] || "kids-bundle";
+  const contentCategory =
+    slug === "kids-bundle" ? "kids_learning_bundle" : "digital_content";
+  const itemPrice = quantity > 0 ? value / quantity : value;
 
   await sendPurchaseEvent({
     paymentId: input.paymentId,
     email: input.email,
     customer: metaCustomerInfoFromDodo({
       email: input.email,
+      phone: input.phone,
       name: input.name,
       cardHolderName: input.cardHolderName,
       billing: input.billing,
@@ -359,16 +380,22 @@ export async function trackStorePurchaseFromPayment(input: {
     eventSourceUrl:
       input.eventSourceUrl?.trim() ||
       `${serverEnv.appUrl.replace(/\/+$/, "")}/store/success`,
+    eventTimeSeconds: input.eventTimeSeconds,
     customData: {
-      value: input.value ?? 397,
-      currency: (input.currency || "INR").toUpperCase(),
+      value,
+      currency,
       order_id: input.paymentId,
-      content_ids: input.contentIds ?? ["kids-bundle"],
+      content_ids: contentIds,
       content_name:
-        input.contentName ??
-        "15,000+ Printable Kids Learning Bundle",
+        input.contentName ?? "15,000+ Printable Kids Learning Bundle",
       content_type: "product",
+      content_category: contentCategory,
       num_items: quantity,
+      contents: contentIds.map((id) => ({
+        id,
+        quantity,
+        item_price: itemPrice,
+      })),
     },
   });
 }

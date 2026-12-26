@@ -244,7 +244,7 @@ export function ProductDetails({
           </h3>
           <p className="mt-1 text-sm text-[var(--store-muted)]">
             Access link is generated on your screen immediately upon successful checkout and also
-            emailed to you for permanent access. Encrypted 256-bit SSL transaction via Razorpay.
+            emailed to you for permanent access. Encrypted 256-bit SSL transaction via Dodo Payments.
           </p>
         </div>
       </div>

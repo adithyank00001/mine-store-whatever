@@ -11,7 +11,7 @@ import { sampleProduct } from "@/lib/store/products/sample-product";
 
 /**
  * Valid ByePanda store product slugs.
- * Used to strictly verify incoming Razorpay webhook/verify orders belong to ByePanda.
+ * Used to strictly verify incoming Dodo webhook/verify orders belong to ByePanda.
  */
 export const BYEPANDA_PRODUCT_SLUGS = [
   "kids-bundle",
@@ -44,35 +44,12 @@ export const LIVE_ADS_PRODUCT_PATH = "/store/product";
  */
 const LEGACY_LIVE_PURCHASE_SLUGS = ["poster-pack"];
 
-/**
- * NEXT_PUBLIC_STORE_PRICE_INR overrides the price of the live ads product ONLY.
- * Other products always use the price written in their own file.
- */
-function withLivePriceOverride(product: StoreProductConfig): StoreProductConfig {
-  if (product.slug !== LIVE_ADS_PRODUCT_SLUG) {
-    return product;
-  }
-  const raw = process.env.NEXT_PUBLIC_STORE_PRICE_INR?.trim();
-  if (!raw) {
-    return product;
-  }
-  const override = Number.parseFloat(raw);
-  if (!Number.isFinite(override) || override <= 0) {
-    return product;
-  }
-  return { ...product, price: override };
-}
-
-/**
- * ByePanda registered products ONLY.
- */
 const REGISTERED_PRODUCTS: StoreProductConfig[] = [
-  sampleProduct,
   panIndiaLeads2026,
+  sampleProduct,
 ];
 
-export const storeProducts: StoreProductConfig[] =
-  REGISTERED_PRODUCTS.map(withLivePriceOverride);
+export const storeProducts: StoreProductConfig[] = REGISTERED_PRODUCTS;
 
 const productsBySlug = new Map(
   storeProducts.map((product) => [product.slug, product]),

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
  */
 export type MetaCustomerInfo = {
   email?: string | null;
-  /** E.164-ish digits preferred (e.g. 9198xxxxxxxx). Hashed as Meta `ph`. */
+  /** E.164-ish digits preferred (e.g. 14155551234). Hashed as Meta `ph`. */
   phone?: string | null;
   fullName?: string | null;
   country?: string | null;
@@ -101,21 +101,31 @@ function normalizeEmail(email: string): string | undefined {
 
 /**
  * Meta `ph`: digits only, with country code, no +/spaces/leading zeros.
- * Indian 10-digit mobiles → prefix 91.
+ * 10-digit numbers get `1` for US/CA or `91` only when country is explicitly India.
  */
-export function normalizePhoneForMeta(phone: string): string | undefined {
+export function normalizePhoneForMeta(
+  phone: string,
+  country?: string | null,
+): string | undefined {
   let digits = phone.replace(/\D/g, "");
   if (!digits) return undefined;
 
-  // 0091… / 091…
   digits = digits.replace(/^00+/, "");
   if (digits.startsWith("0") && digits.length >= 11) {
     digits = digits.replace(/^0+/, "");
   }
 
-  // Local Indian mobile: 10 digits starting 6–9
-  if (/^[6-9]\d{9}$/.test(digits)) {
-    digits = `91${digits}`;
+  const normalizedCountry = country ? normalizeCountry(country) : "us";
+
+  if (digits.length === 10) {
+    if (normalizedCountry === "in" && /^[6-9]\d{9}$/.test(digits)) {
+      digits = `91${digits}`;
+    } else if (
+      (normalizedCountry === "us" || normalizedCountry === "ca") &&
+      /^[2-9]\d{9}$/.test(digits)
+    ) {
+      digits = `1${digits}`;
+    }
   }
 
   // Too short / too long after normalize
@@ -226,6 +236,7 @@ export function splitFullName(fullName: string | null | undefined): {
 
 export function metaCustomerInfoFromDodo(input: {
   email?: string | null;
+  phone?: string | null;
   name?: string | null;
   cardHolderName?: string | null;
   billing?: MetaBillingAddress | null;
@@ -239,6 +250,7 @@ export function metaCustomerInfoFromDodo(input: {
 
   return {
     email: input.email ?? null,
+    phone: input.phone ?? null,
     fullName: pickBestFullName(input.name, input.cardHolderName),
     country: input.billing?.country ?? null,
     city: input.billing?.city ?? null,
@@ -266,7 +278,15 @@ export function buildHashedCustomerUserData(
     userData.em = [hashedEmail];
   }
 
-  const phone = info.phone ? normalizePhoneForMeta(info.phone) : undefined;
+  const country = info.country ? normalizeCountry(info.country) : undefined;
+  const hashedCountry = hashNormalized(country);
+  if (hashedCountry) {
+    userData.country = [hashedCountry];
+  }
+
+  const phone = info.phone
+    ? normalizePhoneForMeta(info.phone, country)
+    : undefined;
   const hashedPhone = hashNormalized(phone);
   if (hashedPhone) {
     userData.ph = [hashedPhone];
@@ -284,12 +304,6 @@ export function buildHashedCustomerUserData(
   }
   if (hashedLn) {
     userData.ln = [hashedLn];
-  }
-
-  const country = info.country ? normalizeCountry(info.country) : undefined;
-  const hashedCountry = hashNormalized(country);
-  if (hashedCountry) {
-    userData.country = [hashedCountry];
   }
 
   const city = info.city?.trim() ? normalizeCity(info.city) : undefined;

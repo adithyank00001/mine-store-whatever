@@ -35,12 +35,15 @@ function escapeHtml(value: string) {
 
 function formatMoney(value: number | undefined, currency: string | undefined) {
   const amount = Number.isFinite(value) ? Number(value) : storeProduct.price;
-  const code = (currency || "INR").toUpperCase();
+  const code = (currency || "USD").toUpperCase();
+  const locale = code === "INR" ? "en-IN" : "en-US";
+  const hasDecimals = !Number.isInteger(amount);
   try {
-    return new Intl.NumberFormat("en-IN", {
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency: code,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2,
     }).format(amount);
   } catch {
     return `${code} ${amount}`;
@@ -141,8 +144,8 @@ export async function sendStorePurchaseEmail(
     return;
   }
 
-  // India (and others): only use per-product driveDownloadUrl. No env fallback.
-  const driveUrl = product.driveDownloadUrl?.trim() || "";
+    // Use per-product driveDownloadUrl if configured. No env fallback.
+    const driveUrl = product.driveDownloadUrl?.trim() || "";
   const productTitle =
     input.productTitle?.trim() || product.title;
   const priceLabel = formatMoney(input.value, input.currency);

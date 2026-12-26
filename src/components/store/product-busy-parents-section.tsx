@@ -66,7 +66,7 @@ export function ProductBusyParentsSection() {
 
           <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center gap-1.5 text-xs font-bold text-blue-700">
             <Check className="size-3.5 text-blue-600 shrink-0" strokeWidth={3} />
-            <span>Print anywhere for ~₹0.50 / page</span>
+            <span>Print anywhere for ~$0.02 / page</span>
           </div>
         </div>
 

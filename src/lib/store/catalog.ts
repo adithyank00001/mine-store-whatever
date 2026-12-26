@@ -53,7 +53,7 @@ const teaserCards: CatalogProduct[] = [
     subtitle: "Buyers, agents & property leads · City-wise Excel sheets",
     price: 499,
     compareAtPrice: 1497,
-    currencySymbol: "₹",
+    currencySymbol: "$",
     image:
       "https://res.cloudinary.com/ntv0bhpy/image/upload/v1789745763/Poster_promoting_real_estate_leads_20260918210133.webp",
     imageAlt: "Indian Real Estate Leads Bundle",
@@ -69,7 +69,7 @@ const teaserCards: CatalogProduct[] = [
     subtitle: "Ready-to-send scripts for cold outreach & follow-ups",
     price: 149,
     compareAtPrice: 799,
-    currencySymbol: "₹",
+    currencySymbol: "$",
     image:
       "https://res.cloudinary.com/ntv0bhpy/image/upload/v1789745760/Creating_WhatsApp_outreach_scrip__20260918210129.webp",
     imageAlt: "WhatsApp Outreach Scripts Pack",
@@ -85,7 +85,7 @@ const teaserCards: CatalogProduct[] = [
     subtitle: "Excel CRM template to track calls, emails & deal stages",
     price: 497,
     compareAtPrice: 999,
-    currencySymbol: "₹",
+    currencySymbol: "$",
     image:
       "https://res.cloudinary.com/ntv0bhpy/image/upload/v1789745761/Creating_social_media_educationa__20260918210125.webp",
     imageAlt: "CRM Tracking Blueprint System",

@@ -33,7 +33,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "15000+ Kids Worksheet – Kids Kosha",
     description:
-      "15,000+ printable worksheets for ages 2 to 7. Instant download. ₹199 only.",
+      "15,000+ printable worksheets for ages 2 to 7. Instant download. $9.99 only.",
     images: storeProduct.images[0] ? [storeProduct.images[0].src] : undefined,
   },
 };

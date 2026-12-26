@@ -1,30 +1,8 @@
 import "server-only";
 
-type ServiceStatus = "configured" | "not_configured";
-
 function readOptionalEnv(name: string): string | undefined {
   const value = process.env[name]?.trim();
   return value ? value : undefined;
-}
-
-function readIntEnv(name: string, fallback: number): number {
-  const raw = readOptionalEnv(name);
-  if (!raw) {
-    return fallback;
-  }
-
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function readFloatEnv(name: string, fallback: number): number {
-  const raw = readOptionalEnv(name);
-  if (!raw) {
-    return fallback;
-  }
-
-  const parsed = Number.parseFloat(raw);
-  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 /**
@@ -38,22 +16,13 @@ export const serverEnv = {
   dodoPaymentsWebhookKey: readOptionalEnv("DODO_PAYMENTS_WEBHOOK_KEY"),
   dodoPaymentsEnvironment:
     readOptionalEnv("DODO_PAYMENTS_ENVIRONMENT") ?? "test_mode",
-  /** One-time digital store product (Kids Learning Bundle). */
+  /** One-time digital store product (Kids Learning Bundle — USD). */
   dodoStoreProductId: readOptionalEnv("DODO_STORE_PRODUCT_ID"),
+  /** One-time digital store product (1M Reels Bundle — USD). */
+  dodoReelsProductId: readOptionalEnv("DODO_REELS_PRODUCT_ID"),
   dodoPaymentsReturnUrl: readOptionalEnv("DODO_PAYMENTS_RETURN_URL"),
   /** Optional Google Drive URL shown on /store/success as backup download. */
   storeDriveDownloadUrl: readOptionalEnv("STORE_DRIVE_DOWNLOAD_URL"),
-  razorpayKeyId: readOptionalEnv("RAZORPAY_KEY_ID"),
-  razorpayKeySecret: readOptionalEnv("RAZORPAY_KEY_SECRET"),
-  razorpayWebhookSecret: readOptionalEnv("RAZORPAY_WEBHOOK_SECRET"),
-  /**
-   * Optional store checkout price override (INR major units).
-   * Prefer NEXT_PUBLIC_STORE_PRICE_INR so UI + order stay in sync.
-   */
-  storePriceInr: readFloatEnv(
-    "NEXT_PUBLIC_STORE_PRICE_INR",
-    readFloatEnv("STORE_PRICE_INR", 397),
-  ),
   metaCapiAccessToken: readOptionalEnv("META_CAPI_ACCESS_TOKEN"),
   metaCapiTestEventCode: readOptionalEnv("META_CAPI_TEST_EVENT_CODE"),
   resendApiKey: readOptionalEnv("RESEND_API_KEY"),

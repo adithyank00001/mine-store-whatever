@@ -23,10 +23,10 @@ export const panIndiaLeads2026: StoreProductConfig = {
   brandName: "ByePanda",
   title: "15,000+ Printable Kids Learning Bundle",
   subtitle: "Less Screen Time. A Smarter, Happier Child.",
-  price: 199,
-  compareAtPrice: 1999,
-  currency: "INR",
-  currencySymbol: "₹",
+  price: 9.99,
+  compareAtPrice: 49.99,
+  currency: "USD",
+  currencySymbol: "$",
   rating: 4.9,
   reviewCount: 4000,
   highlights: [
@@ -107,7 +107,7 @@ export const panIndiaLeads2026: StoreProductConfig = {
     {
       title: "Instant delivery",
       description:
-        "Google Drive access link sent via email right after payment",
+        "Instant download unlocked right after payment + emailed to your inbox",
     },
     {
       title: "Secure checkout",
@@ -143,35 +143,35 @@ export const panIndiaLeads2026: StoreProductConfig = {
   bonusIncluded: [],
   reviews: [
     {
-      name: "Rohan Mehta (Parent)",
+      name: "Emily S. (Parent)",
       avatar:
         "https://res.cloudinary.com/ntv0bhpy/image/upload/v1789741917/cb8cdac7-455d-4505-8105-44776c99fc52.png",
       quote:
-        "Bought this for my 5 year old son. Bro the variety is crazy. Usually we buy activity books from the stationary shop for 300 rupees and he finishes them in two days. Here there are thousands of pages so I just pick something new like mazes or math whenever he gets bored. Totally worth the price.",
+        "Bought this for my 5-year-old son. The variety is amazing. Usually we buy workbooks from the bookstore for $15+ and he finishes them in two days. Here there are thousands of pages so I just print something new like mazes or math whenever he gets bored. Totally worth $9.99.",
       rating: 5,
     },
     {
-      name: "Fatima Khan (Parent)",
+      name: "Sarah M. (Parent)",
       avatar:
         "https://res.cloudinary.com/ntv0bhpy/image/upload/v1788458314/c55fd900-d70f-44f5-b1ac-b32a2fbb35ff.png",
       quote:
-        "I am not very good with mobile stuff so I was scared it would be confusing to find the right sheets. But everything is divided by age very clearly. I just click the 3 to 5 years section and print whatever looks fun for my twins. Much better and simpler than I expected.",
+        "I'm not super tech-savvy so I was worried it would be hard to organize. Everything is neatly sorted by age! I just open the 3-to-5-year folder and print what looks fun for my twins. Much simpler and better than I expected.",
       rating: 5,
     },
     {
-      name: "Arjun Sharma (Parent)",
+      name: "David K. (Parent)",
       avatar:
         "https://res.cloudinary.com/ntv0bhpy/image/upload/v1789741792/039a478f-42a2-48ef-9dba-fe5d4ab3b4b9.png",
       quote:
-        "Bhai honestly I was worried about printing costs but you really dont need a color printer. I just print 5 or 6 pages in black and white from my office every week and bring them home for my 4 year old. He stays busy for an hour easily without crying for my phone.",
+        "Honestly I was worried about color ink costs, but you really don't need a color printer. I print 5 or 6 pages in black and white every week for my 4-year-old. He stays busy for an hour easily without asking for my phone or iPad.",
       rating: 5,
     },
     {
-      name: "Nikhil Verma (Parent)",
+      name: "Rachel T. (Parent)",
       avatar:
         "https://res.cloudinary.com/ntv0bhpy/image/upload/v1788458255/e6a23fe0-7623-4e17-8a13-878844eeed19.png",
       quote:
-        "My daughter is in LKG and she used to struggle with holding pencils properly. I bought this last month and the tracing pages are really good. She traces alphabets everyday now and her grip has improved so much. Best part is she thinks she is just playing games.",
+        "My daughter is starting pre-K and used to struggle holding pencils properly. The tracing sheets in this bundle helped so much—her grip improved in just two weeks and she thinks she's just playing games.",
       rating: 5,
     },
   ],
@@ -203,14 +203,14 @@ export const panIndiaLeads2026: StoreProductConfig = {
         "Not at all! These worksheets are specially designed to be just as fun and effective in Black & White too. You can print them easily at home or at any local print shop for very cheap.",
     },
     {
-      question: "Is ₹199 a one-time payment?",
+      question: "Is $9.99 a one-time payment?",
       answer:
-        "Yes, 100% one-time! There are no extra or hidden fees. You pay ₹199 just once and keep all 15,000+ worksheets forever.",
+        "Yes, 100% one-time! There are no subscriptions or hidden fees. You pay $9.99 once and keep all 15,000+ worksheets forever.",
     },
   ],
-  buyButtonLabel: "Buy now for ₹199",
-  stickyBuyButtonLabel: "Buy now for ₹199",
+  buyButtonLabel: "Buy now for $9.99",
+  stickyBuyButtonLabel: "Buy now for $9.99",
   secondaryButtonLabel: "Add to cart",
   buyUrl: "#buy",
-  footerNote: "Pay securely with Razorpay",
+  footerNote: "Pay securely with Dodo Payments",
 };

@@ -47,6 +47,9 @@ export function setPixelUserData(data: {
   ph?: string;
   fn?: string;
   ln?: string;
+  ct?: string;
+  st?: string;
+  zp?: string;
   country?: string;
   external_id?: string | string[];
 }) {
@@ -57,11 +60,28 @@ export function setPixelUserData(data: {
     payload.em = email;
   }
 
+  const rawCountry = data.country?.trim().toLowerCase();
+  const country = rawCountry && /^[a-z]{2}$/.test(rawCountry) ? rawCountry : undefined;
+  if (country) {
+    payload.country = country;
+  }
+
   const phoneDigits = data.ph?.replace(/\D/g, "") ?? "";
   if (phoneDigits.length >= 10) {
-    let ph = phoneDigits.replace(/^00+/, "").replace(/^0+/, "");
-    if (/^[6-9]\d{9}$/.test(ph)) {
-      ph = `91${ph}`;
+    let ph = phoneDigits.replace(/^00+/, "");
+    if (ph.startsWith("0") && ph.length >= 11) {
+      ph = ph.replace(/^0+/, "");
+    }
+    const targetCountry = country ?? "us";
+    if (ph.length === 10) {
+      if (targetCountry === "in" && /^[6-9]\d{9}$/.test(ph)) {
+        ph = `91${ph}`;
+      } else if (
+        (targetCountry === "us" || targetCountry === "ca") &&
+        /^[2-9]\d{9}$/.test(ph)
+      ) {
+        ph = `1${ph}`;
+      }
     }
     if (ph.length >= 10 && ph.length <= 15) {
       payload.ph = ph;
@@ -78,9 +98,22 @@ export function setPixelUserData(data: {
     payload.ln = ln;
   }
 
-  const country = data.country?.trim().toLowerCase();
-  if (country && /^[a-z]{2}$/.test(country)) {
-    payload.country = country;
+  const ct = data.ct?.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  if (ct) {
+    payload.ct = ct;
+  }
+
+  const st = data.st?.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  if (st) {
+    payload.st = st;
+  }
+
+  const zpRaw = data.zp?.trim().toLowerCase().replace(/[\s-]+/g, "");
+  if (zpRaw) {
+    payload.zp =
+      (country ?? "us") === "us" && /^\d{5}/.test(zpRaw)
+        ? zpRaw.slice(0, 5)
+        : zpRaw;
   }
 
   if (typeof data.external_id === "string" && data.external_id.trim()) {
