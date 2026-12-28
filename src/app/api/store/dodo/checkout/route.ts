@@ -9,7 +9,7 @@ import {
   getDodoEnvironment,
 } from "@/lib/store/dodo-checkout";
 import { serverEnv } from "@/lib/env.server";
-import { getRequestOrigin } from "@/lib/utils";
+import { getRequestOrigin, isTrustedAppOrigin } from "@/lib/utils";
 import { ApiValidationError } from "@/lib/validation/errors";
 
 export const runtime = "nodejs";
@@ -43,7 +43,11 @@ function sanitizeSelections(raw: unknown): Record<string, string> | undefined {
   return count > 0 ? clean : undefined;
 }
 
-function resolveSameOriginEventUrl(raw: unknown, origin: string): string {
+function resolveSameOriginEventUrl(
+  raw: unknown,
+  origin: string,
+  request: Request,
+): string {
   const baseOrigin = origin.replace(/\/+$/, "");
   const fallback = `${baseOrigin}/store/product`;
   if (typeof raw !== "string") return fallback;
@@ -58,7 +62,10 @@ function resolveSameOriginEventUrl(raw: unknown, origin: string): string {
     }
     const parsed = new URL(trimmed);
     const allowed = new URL(baseOrigin);
-    return parsed.origin === allowed.origin ? parsed.toString() : fallback;
+    return parsed.origin === allowed.origin ||
+      isTrustedAppOrigin(parsed.origin, request)
+      ? parsed.toString()
+      : fallback;
   } catch {
     return fallback;
   }
@@ -87,7 +94,11 @@ export async function POST(request: Request) {
 
     const selections = sanitizeSelections(body.selections);
     const origin = getRequestOrigin(request);
-    const eventSourceUrl = resolveSameOriginEventUrl(body.eventSourceUrl, origin);
+    const eventSourceUrl = resolveSameOriginEventUrl(
+      body.eventSourceUrl,
+      origin,
+      request,
+    );
 
     const fromRequest = getMetaAttributionFromRequest(request, {
       eventSourceUrl,

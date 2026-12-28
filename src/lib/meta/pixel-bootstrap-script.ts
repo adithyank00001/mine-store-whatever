@@ -57,7 +57,7 @@ var key=query?cleanPath+"?"+query:cleanPath;
 var eventId=(typeof crypto!=="undefined"&&crypto.randomUUID)?crypto.randomUUID():("evt_"+Date.now()+"_"+Math.random().toString(36).slice(2,11));
 var contentName=names[cleanPath]||null;
 var customData=contentName?{content_name:contentName}:{};
-window.__LEADCX_META__={initialPageViewKey:key,initialPageViewEventId:eventId,pixelBootstrapped:true,pixelPageViewQueued:true,capiPageViewSent:false};
+window.__LEADCX_META__={initialPageViewPath:cleanPath,initialPageViewKey:key,initialPageViewEventId:eventId,pixelBootstrapped:true,pixelPageViewQueued:true,capiPageViewSent:false,fbeventsReady:false};
 try{
 var m=/(?:^|[?&#])fbclid=([^&#]+)/i.exec(location.href);
 var fbclid=m&&m[1]?String(m[1]).trim():"";

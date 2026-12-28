@@ -1,6 +1,6 @@
 import { apiError, apiSuccess } from "@/lib/api-response";
 import { handleRouteError } from "@/lib/api/request";
-import { getRequestOrigin } from "@/lib/utils";
+import { getRequestOrigin, isTrustedAppOrigin } from "@/lib/utils";
 import {
   CLIENT_FORWARDABLE_CAPI_EVENTS,
   sendCapiEvent,
@@ -77,7 +77,10 @@ function resolveEventSourceUrl(
     const url = new URL(trimmed);
     const allowed = new URL(origin);
 
-    if (url.origin !== allowed.origin) {
+    if (
+      url.origin !== allowed.origin &&
+      !isTrustedAppOrigin(url.origin, request)
+    ) {
       return null;
     }
 
@@ -130,14 +133,16 @@ export async function POST(request: Request) {
     const guestEmail = parseGuestEmail(body.email);
 
     let authEmail: string | null = null;
-    try {
-      const supabase = await createServerSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      authEmail = user?.email ?? null;
-    } catch {
-      authEmail = null;
+    if (!guestEmail && request.headers.get("cookie")?.includes("sb-")) {
+      try {
+        const supabase = await createServerSupabaseClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        authEmail = user?.email ?? null;
+      } catch {
+        authEmail = null;
+      }
     }
 
     // Prefer guest checkout email (store) when present — better Purchase match later.

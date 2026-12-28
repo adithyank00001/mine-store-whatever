@@ -59,6 +59,41 @@ function getTrustedOrigins(): Set<string> {
   return origins;
 }
 
+/**
+ * True when an origin matches the configured domain (apex or www), Vercel deploy URL,
+ * or local loopback (matching port when requested locally). Never trusts arbitrary external hosts.
+ */
+export function isTrustedAppOrigin(candidateOrigin: string, request?: Request): boolean {
+  const parsed = normalizeCandidateOrigin(candidateOrigin);
+  if (!parsed) {
+    return false;
+  }
+
+  const normalized = parsed.origin.toLowerCase();
+  if (getTrustedOrigins().has(normalized)) {
+    return true;
+  }
+
+  if (isLoopbackHost(parsed.hostname)) {
+    if (!request) {
+      return process.env.NODE_ENV !== "production";
+    }
+    const reqParsed = normalizeCandidateOrigin(request.url);
+    const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+    if (forwardedHost) {
+      const fwdParsed = normalizeCandidateOrigin(`http://${forwardedHost}`);
+      if (!fwdParsed || !isLoopbackHost(fwdParsed.hostname)) {
+        return false;
+      }
+    }
+    if (reqParsed && isLoopbackHost(reqParsed.hostname)) {
+      return (reqParsed.port || "") === (parsed.port || "");
+    }
+  }
+
+  return false;
+}
+
 function normalizeCandidateOrigin(candidate: string): URL | null {
   try {
     const parsed = new URL(candidate);
@@ -107,6 +142,14 @@ export function getRequestOrigin(request: Request) {
       }
     }
     return fallbackOrigin;
+  }
+
+  const rawHostHeader = request.headers.get("host")?.trim();
+  if (rawHostHeader && requestIsLoopback && requestParsed) {
+    const hostParsed = normalizeCandidateOrigin(`${requestParsed.protocol}//${rawHostHeader}`);
+    if (hostParsed && isLoopbackHost(hostParsed.hostname)) {
+      return hostParsed.origin;
+    }
   }
 
   if (requestParsed) {

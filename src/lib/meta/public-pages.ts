@@ -3,6 +3,7 @@
 export const PUBLIC_META_PAGE_PATHS = [
   "/",
   "/store/product",
+  "/store/original-template",
   "/store/success",
   "/contact",
   "/privacy-policy",
@@ -21,6 +22,7 @@ export const META_PAGE_CONTENT_NAMES: Record<string, string> = {
   "/store/product": "15,000+ Printable Kids Learning Bundle",
   "/store/product/1m-reels-bundle": "1 Million+ Viral Reels Bundle",
   "/store/product/sample-product": "1 Million+ Viral Reels Bundle",
+  "/store/original-template": "1 Million+ Viral Reels Bundle",
   "/store/success": "Store Purchase Success",
   "/contact": "Contact",
   "/privacy-policy": "Privacy Policy",

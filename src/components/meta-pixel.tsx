@@ -16,13 +16,62 @@ import {
 declare global {
   interface Window {
     __LEADCX_META__?: {
+      initialPageViewPath?: string;
       initialPageViewKey?: string;
       initialPageViewEventId?: string;
       pixelBootstrapped?: boolean;
       pixelPageViewQueued?: boolean;
       capiPageViewSent?: boolean;
+      fbeventsReady?: boolean;
     };
   }
+}
+
+const FBEVENTS_READY_EVENT = "leady:fbevents-ready";
+
+function normalizePathname(pathname: string): string {
+  if (!pathname) return "/";
+  return pathname.length > 1 && pathname.endsWith("/")
+    ? pathname.slice(0, -1)
+    : pathname;
+}
+
+function getBrowserRawPageKey(pathname: string): string {
+  const clean = normalizePathname(pathname);
+  if (typeof window === "undefined") {
+    return clean;
+  }
+  const rawSearch = window.location.search || "";
+  const query = rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch;
+  return query ? `${clean}?${query}` : clean;
+}
+
+function dispatchOnceWithFbpWait(fn: () => void): () => void {
+  const boot = window.__LEADCX_META__;
+  const hasFbpCookie = document.cookie
+    .split(";")
+    .some((part) => part.trim().startsWith("_fbp="));
+
+  if (hasFbpCookie || boot?.fbeventsReady) {
+    fn();
+    return () => {};
+  }
+
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    window.clearTimeout(timerId);
+    window.removeEventListener(FBEVENTS_READY_EVENT, finish);
+    window.removeEventListener("pagehide", finish);
+    fn();
+  };
+
+  window.addEventListener(FBEVENTS_READY_EVENT, finish, { once: true });
+  window.addEventListener("pagehide", finish, { once: true });
+  const timerId = window.setTimeout(finish, 500);
+
+  return finish;
 }
 
 /**
@@ -62,23 +111,37 @@ function PixelTracker() {
       return;
     }
 
+    const cleanPath = normalizePathname(pathname);
     const key = getMetaPageViewKey(pathname, searchParams);
+    const rawKey = getBrowserRawPageKey(pathname);
     if (lastKeyRef.current === key) {
       return;
     }
 
     const boot = window.__LEADCX_META__;
-    if (boot?.pixelBootstrapped && boot.initialPageViewKey === key) {
+    const matchesBootstrap =
+      Boolean(boot?.pixelBootstrapped) &&
+      (boot?.initialPageViewKey === rawKey ||
+        boot?.initialPageViewKey === key ||
+        (!boot?.capiPageViewSent && boot?.initialPageViewPath === cleanPath));
+
+    if (matchesBootstrap && boot) {
       // Head bootstrap already queued Pixel PageView for this URL — mirror CAPI once.
       lastKeyRef.current = key;
       if (!boot.capiPageViewSent && boot.initialPageViewEventId) {
-        boot.capiPageViewSent = true;
-        const contentName = getMetaPageContentName(pathname);
-        forwardCapiEvent(
-          "PageView",
-          boot.initialPageViewEventId,
-          contentName ? { content_name: contentName } : {},
-        );
+        const eventId = boot.initialPageViewEventId;
+        return dispatchOnceWithFbpWait(() => {
+          if (boot.capiPageViewSent) {
+            return;
+          }
+          boot.capiPageViewSent = true;
+          const contentName = getMetaPageContentName(cleanPath);
+          forwardCapiEvent(
+            "PageView",
+            eventId,
+            contentName ? { content_name: contentName } : {},
+          );
+        });
       }
       return;
     }
@@ -132,6 +195,16 @@ export function MetaPixel() {
           } catch {
             // ignore
           }
+          if (window.__LEADCX_META__) {
+            window.__LEADCX_META__.fbeventsReady = true;
+          }
+          window.dispatchEvent(new Event(FBEVENTS_READY_EVENT));
+        }}
+        onError={() => {
+          if (window.__LEADCX_META__) {
+            window.__LEADCX_META__.fbeventsReady = true;
+          }
+          window.dispatchEvent(new Event(FBEVENTS_READY_EVENT));
         }}
       />
       <Suspense fallback={null}>
