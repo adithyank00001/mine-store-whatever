@@ -202,6 +202,26 @@ export async function sendPurchaseEvent(
   const attribution =
     input.attribution ?? metaAttributionFromMetadata(metadata);
 
+  const mergedExternalIds = Array.from(
+    new Set(
+      [
+        ...(input.customer?.externalIds ?? []),
+        ...(attribution.visitorId ? [attribution.visitorId] : []),
+      ].filter((id): id is string => Boolean(id && id.trim())),
+    ),
+  );
+
+  const customer = input.customer
+    ? {
+        ...input.customer,
+        ...(mergedExternalIds.length > 0
+          ? { externalIds: mergedExternalIds }
+          : {}),
+      }
+    : mergedExternalIds.length > 0
+      ? { externalIds: mergedExternalIds }
+      : null;
+
   await sendCapiEvent({
     eventName: "Purchase",
     eventId: input.paymentId,
@@ -209,7 +229,7 @@ export async function sendPurchaseEvent(
       input.eventSourceUrl?.trim() ||
       resolvePurchaseEventSourceUrl(metadata),
     email: input.email,
-    customer: input.customer,
+    customer,
     attribution,
     customData: {
       value: 9.99,
@@ -251,6 +271,7 @@ export async function sendPurchaseEventFromPageRequest(input: {
     fbc: input.attribution?.fbc ?? fromRequest.fbc,
     clientIp: input.attribution?.clientIp ?? fromRequest.clientIp,
     userAgent: input.attribution?.userAgent ?? fromRequest.userAgent,
+    visitorId: input.attribution?.visitorId ?? fromRequest.visitorId,
   };
 
   await sendPurchaseEvent({

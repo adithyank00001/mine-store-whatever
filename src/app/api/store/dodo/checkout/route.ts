@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getMetaAttributionFromRequest } from "@/lib/meta/attribution";
 import { isValidFbc, isValidFbp } from "@/lib/meta/fbc";
+import { isValidMetaVisitorId } from "@/lib/meta/visitor-id";
 import { assertStoreCheckoutRateLimits } from "@/lib/rate-limit";
 import {
   createStoreDodoCheckoutSession,
@@ -21,6 +22,7 @@ type Body = {
   eventSourceUrl?: string;
   fbp?: string;
   fbc?: string;
+  visitorId?: string;
 };
 
 const SLUG_RE = /^[a-z0-9-]{1,64}$/i;
@@ -111,12 +113,18 @@ export async function POST(request: Request) {
       typeof body.fbc === "string" && isValidFbc(body.fbc.trim())
         ? body.fbc.trim()
         : undefined;
+    const clientVisitorId =
+      typeof body.visitorId === "string" &&
+      isValidMetaVisitorId(body.visitorId.trim())
+        ? body.visitorId.trim()
+        : undefined;
 
     const attribution = {
       fbp: clientFbp ?? fromRequest.fbp,
       fbc: clientFbc ?? fromRequest.fbc,
       clientIp: fromRequest.clientIp,
       userAgent: fromRequest.userAgent,
+      visitorId: clientVisitorId ?? fromRequest.visitorId,
     };
 
     const session = await createStoreDodoCheckoutSession({

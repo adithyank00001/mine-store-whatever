@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Check, Plus, ShieldCheck, X } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -493,6 +494,26 @@ export function SampleProductDetails({
           </div>
         </section>
       ) : null}
+
+      <footer className="border-t border-slate-200/80 pt-6 pb-8 text-center text-xs sm:text-sm text-[var(--store-muted)]">
+        <nav aria-label="Legal and support links" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium">
+          <Link href="/privacy-policy" className="hover:text-[var(--store-ink)] hover:underline">
+            Privacy Policy
+          </Link>
+          <Link href="/terms-of-service" className="hover:text-[var(--store-ink)] hover:underline">
+            Terms of Service
+          </Link>
+          <Link href="/refund-policy" className="hover:text-[var(--store-ink)] hover:underline">
+            Refund Policy
+          </Link>
+          <Link href="/contact" className="hover:text-[var(--store-ink)] hover:underline">
+            Contact Us
+          </Link>
+        </nav>
+        <p className="mt-2.5 text-xs text-slate-400">
+          &copy; {new Date().getFullYear()} ByePanda &middot; Instant Digital Delivery
+        </p>
+      </footer>
 
       {children}
     </section>

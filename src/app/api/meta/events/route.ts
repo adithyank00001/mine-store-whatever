@@ -7,7 +7,8 @@ import {
   type ClientForwardableCapiEvent,
 } from "@/lib/meta/capi";
 import { getMetaAttributionFromRequest } from "@/lib/meta/attribution";
-import { isValidFbc, isValidFbp } from "@/lib/meta/fbc";
+import { isValidFbc, isValidFbp, resolveFbc } from "@/lib/meta/fbc";
+import { isValidMetaVisitorId } from "@/lib/meta/visitor-id";
 import { assertMetaEventsRateLimits } from "@/lib/rate-limit";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -20,6 +21,10 @@ type MetaEventsBody = {
   customData?: unknown;
   /** Guest checkout email (store). Optional — improves CAPI match quality. */
   email?: unknown;
+  /** Guest checkout phone (store). Optional — improves CAPI match quality. */
+  phone?: unknown;
+  /** First-party anonymous visitor ID for Meta external_id matching. */
+  visitorId?: unknown;
   /** Browser _fbp / _fbc — preferred when Cookie header is incomplete. */
   fbp?: unknown;
   fbc?: unknown;
@@ -33,6 +38,13 @@ function parseGuestEmail(raw: unknown): string | null {
   return email;
 }
 
+function parseGuestPhone(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 15) return null;
+  return raw.trim();
+}
+
 function parseClientFbp(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
@@ -43,6 +55,29 @@ function parseClientFbc(raw: unknown): string | undefined {
   if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
   return isValidFbc(trimmed) ? trimmed : undefined;
+}
+
+function parseVisitorId(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  return isValidMetaVisitorId(trimmed) ? trimmed : undefined;
+}
+
+function shouldAttachStoreCountry(
+  eventSourceUrl: string,
+  customData?: Record<string, unknown>,
+): boolean {
+  const currency =
+    typeof customData?.currency === "string"
+      ? customData.currency.trim().toUpperCase()
+      : "";
+  if (currency === "USD") return true;
+  try {
+    const pathname = new URL(eventSourceUrl).pathname;
+    return pathname === "/" || pathname.startsWith("/store");
+  } catch {
+    return false;
+  }
 }
 
 function isClientForwardableEvent(
@@ -131,6 +166,7 @@ export async function POST(request: Request) {
     }
 
     const guestEmail = parseGuestEmail(body.email);
+    const guestPhone = parseGuestPhone(body.phone);
 
     let authEmail: string | null = null;
     if (!guestEmail && request.headers.get("cookie")?.includes("sb-")) {
@@ -145,28 +181,55 @@ export async function POST(request: Request) {
       }
     }
 
-    // Prefer guest checkout email (store) when present — better Purchase match later.
-    const email = guestEmail ?? authEmail;
+    // For PageView or ViewContent, visitors are browsing publicly.
+    // Never attach a logged-in auth email/phone to public page views.
+    const isPublicBrowsingEvent =
+      eventName === "PageView" || eventName === "ViewContent";
+    const email = isPublicBrowsingEvent ? guestEmail : (guestEmail ?? authEmail);
+    const phone = isPublicBrowsingEvent ? null : guestPhone;
 
     const fromCookies = getMetaAttributionFromRequest(request, {
       eventSourceUrl,
     });
     const clientFbp = parseClientFbp(body.fbp);
     const clientFbc = parseClientFbc(body.fbc);
+    const visitorId = parseVisitorId(body.visitorId) ?? fromCookies.visitorId;
 
-    // Prefer explicit browser click ids (more reliable than Cookie header alone).
+    // Prefer explicit browser click ids, but never let a stale cookie override a live fbclid in URL.
+    const fbc = resolveFbc({
+      cookieFbc: clientFbc ?? fromCookies.fbc,
+      urls: [eventSourceUrl],
+    });
+
     const attribution = {
       fbp: clientFbp ?? fromCookies.fbp,
-      fbc: clientFbc ?? fromCookies.fbc,
+      fbc,
       clientIp: fromCookies.clientIp,
       userAgent: fromCookies.userAgent,
+      ...(visitorId ? { visitorId } : {}),
     };
+
+    const includeStoreCountry = shouldAttachStoreCountry(
+      eventSourceUrl,
+      customData,
+    );
+
+    const customer =
+      email || phone || visitorId || includeStoreCountry
+        ? {
+            ...(email ? { email } : {}),
+            ...(phone ? { phone } : {}),
+            ...(includeStoreCountry ? { country: "us" } : {}),
+            ...(visitorId ? { externalIds: [visitorId] } : {}),
+          }
+        : undefined;
 
     await sendCapiEvent({
       eventName,
       eventId,
       eventSourceUrl,
       email,
+      ...(customer ? { customer } : {}),
       attribution,
       customData,
     });

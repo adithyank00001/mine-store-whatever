@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { readBrowserMetaClickIds } from "@/lib/meta/fbc";
+import { getOrCreateBrowserMetaVisitorId } from "@/lib/meta/visitor-id";
 import {
   trackStoreInitiateCheckout,
   trackStoreViewContent,
@@ -185,6 +186,7 @@ export function useProductCheckout(
 
     try {
       const clickIds = readBrowserMetaClickIds();
+      const visitorId = getOrCreateBrowserMetaVisitorId();
       const res = await fetch("/api/store/dodo/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -196,6 +198,7 @@ export function useProductCheckout(
             typeof window !== "undefined" ? window.location.href : undefined,
           ...(clickIds.fbp ? { fbp: clickIds.fbp } : {}),
           ...(clickIds.fbc ? { fbc: clickIds.fbc } : {}),
+          ...(visitorId ? { visitorId } : {}),
         }),
         cache: "no-store",
       });

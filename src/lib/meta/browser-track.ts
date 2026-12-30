@@ -1,7 +1,8 @@
 import { publicConfig } from "@/lib/config";
-import { track } from "@/lib/fbpixel";
+import { setPixelUserData, track } from "@/lib/fbpixel";
 import { ensureBrowserFbcCookie, readBrowserMetaClickIds } from "@/lib/meta/fbc";
 import { getMetaPageContentName } from "@/lib/meta/public-pages";
+import { getOrCreateBrowserMetaVisitorId } from "@/lib/meta/visitor-id";
 
 export type BrowserTrackableEvent =
   | "PageView"
@@ -48,6 +49,8 @@ function resolvePathnameForPageView(eventSourceUrl?: string): string {
   return "/";
 }
 
+export const FBEVENTS_READY_EVENT = "leady:fbevents-ready";
+
 /**
  * Forward an event to CAPI only (same-origin /api/meta/events).
  * Used when the browser Pixel event was already queued early with this event_id.
@@ -55,7 +58,21 @@ function resolvePathnameForPageView(eventSourceUrl?: string): string {
  */
 export type BrowserTrackUserData = {
   email?: string | null;
+  phone?: string | null;
+  visitorId?: string | null;
 };
+
+function dispatchCapiBeacon(payload: string): void {
+  void fetch("/api/meta/events", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: payload,
+    keepalive: true,
+    credentials: "same-origin",
+  }).catch(() => {
+    // CAPI forward must never break the page.
+  });
+}
 
 export function forwardCapiEvent(
   eventName: BrowserTrackableEvent,
@@ -71,6 +88,22 @@ export function forwardCapiEvent(
 
   const sourceUrl = eventSourceUrl?.trim() || currentPageUrl();
   const email = userData?.email?.trim().toLowerCase() || null;
+  const phone = userData?.phone?.trim() || null;
+  const visitorId =
+    userData?.visitorId?.trim() || getOrCreateBrowserMetaVisitorId() || null;
+
+  const buildBody = (clickIds: { fbp?: string; fbc?: string }) =>
+    JSON.stringify({
+      eventName,
+      eventId: trimmedId,
+      eventSourceUrl: sourceUrl,
+      ...(Object.keys(params).length > 0 ? { customData: params } : {}),
+      ...(email ? { email } : {}),
+      ...(phone ? { phone } : {}),
+      ...(visitorId ? { visitorId } : {}),
+      ...(clickIds.fbp ? { fbp: clickIds.fbp } : {}),
+      ...(clickIds.fbc ? { fbc: clickIds.fbc } : {}),
+    });
 
   let clickIds: { fbp?: string; fbc?: string } = {};
   try {
@@ -80,26 +113,69 @@ export function forwardCapiEvent(
     // Cookie write must never break tracking.
   }
 
-  try {
-    const body = JSON.stringify({
-      eventName,
-      eventId: trimmedId,
-      eventSourceUrl: sourceUrl,
-      ...(Object.keys(params).length > 0 ? { customData: params } : {}),
-      ...(email ? { email } : {}),
-      ...(clickIds.fbp ? { fbp: clickIds.fbp } : {}),
-      ...(clickIds.fbc ? { fbc: clickIds.fbc } : {}),
-    });
+  // Lock the clean landing/snapshot fbc before waiting for fbevents.js to set _fbp.
+  const lockedFbc = clickIds.fbc;
 
-    void fetch("/api/meta/events", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      keepalive: true,
-      credentials: "same-origin",
-    }).catch(() => {
-      // CAPI forward must never break the page.
-    });
+  // If fbevents.js hasn't set _fbp yet on initial PageView/ViewContent, wait briefly so CAPI captures fbp.
+  if (
+    !clickIds.fbp &&
+    typeof window !== "undefined" &&
+    (eventName === "PageView" || eventName === "ViewContent")
+  ) {
+    let sent = false;
+
+    const flush = () => {
+      if (sent) return;
+      sent = true;
+      window.clearInterval(pollId);
+      window.clearTimeout(timeoutId);
+      window.removeEventListener(FBEVENTS_READY_EVENT, onReady);
+      window.removeEventListener("pagehide", flush);
+      try {
+        ensureBrowserFbcCookie();
+        clickIds = readBrowserMetaClickIds();
+      } catch {
+        // ignore
+      }
+      try {
+        dispatchCapiBeacon(
+          buildBody({
+            fbp: clickIds.fbp,
+            fbc: lockedFbc ?? clickIds.fbc,
+          }),
+        );
+      } catch {
+        // ignore
+      }
+    };
+
+    const onReady = () => {
+      try {
+        if (readBrowserMetaClickIds().fbp) {
+          flush();
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    window.addEventListener(FBEVENTS_READY_EVENT, onReady, { once: true });
+    window.addEventListener("pagehide", flush, { once: true });
+    const pollId = window.setInterval(() => {
+      try {
+        if (readBrowserMetaClickIds().fbp) {
+          flush();
+        }
+      } catch {
+        // ignore
+      }
+    }, 100);
+    const timeoutId = window.setTimeout(flush, 900);
+    return;
+  }
+
+  try {
+    dispatchCapiBeacon(buildBody(clickIds));
   } catch {
     // ignore
   }
@@ -116,10 +192,19 @@ export function trackPixelAndCapi(
   userData?: BrowserTrackUserData,
 ): string {
   const eventId = createEventId();
+  let visitorId: string | undefined;
 
-  // Persist fbclid → _fbc before Pixel + CAPI so checkout/Purchase still match later.
+  // Persist fbclid → _fbc and visitor external_id before Pixel + CAPI.
   try {
     ensureBrowserFbcCookie();
+    visitorId =
+      userData?.visitorId?.trim() || getOrCreateBrowserMetaVisitorId();
+    setPixelUserData({
+      ...(userData?.email ? { em: userData.email } : {}),
+      ...(userData?.phone ? { ph: userData.phone } : {}),
+      ...(visitorId ? { external_id: visitorId } : {}),
+      country: "us",
+    });
   } catch {
     // Cookie write must never break tracking.
   }
@@ -130,7 +215,13 @@ export function trackPixelAndCapi(
     // Pixel must never break the page.
   }
 
-  forwardCapiEvent(eventName, eventId, params, eventSourceUrl, userData);
+  forwardCapiEvent(
+    eventName,
+    eventId,
+    params,
+    eventSourceUrl,
+    { ...(userData ?? {}), ...(visitorId ? { visitorId } : {}) },
+  );
 
   return eventId;
 }

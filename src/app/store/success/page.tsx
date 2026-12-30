@@ -27,6 +27,8 @@ export const metadata: Metadata = {
 
 /** Success-page email is only a short backup; late revisits must not re-send (Resend idempotency ~24h). */
 const SUCCESS_EMAIL_BACKUP_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+/** Success-page Meta Purchase only fires while the payment is fresh; revisits must not re-count sales. */
+const SUCCESS_META_PURCHASE_MAX_AGE_MS = 30 * 60 * 1000;
 
 type Props = {
   searchParams: Promise<{
@@ -37,11 +39,11 @@ type Props = {
   }>;
 };
 
-function isPaidRecently(paidAt: string | null): boolean {
+function isPaidRecently(paidAt: string | null, maxAgeMs: number): boolean {
   if (!paidAt) return true;
   const paidAtMs = Date.parse(paidAt);
   if (!Number.isFinite(paidAtMs)) return true;
-  return Date.now() - paidAtMs <= SUCCESS_EMAIL_BACKUP_MAX_AGE_MS;
+  return Date.now() - paidAtMs <= maxAgeMs;
 }
 
 export default async function StoreSuccessPage({ searchParams }: Props) {
@@ -65,7 +67,10 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
   const requestHeaders = await headers();
   const origin = serverEnv.appUrl.replace(/\/+$/, "") || "http://localhost:3000";
   const paidRecently = verification.ok
-    ? isPaidRecently(verification.paidAt)
+    ? isPaidRecently(verification.paidAt, SUCCESS_EMAIL_BACKUP_MAX_AGE_MS)
+    : false;
+  const shouldTrackMetaPurchase = verification.ok
+    ? isPaidRecently(verification.paidAt, SUCCESS_META_PURCHASE_MAX_AGE_MS)
     : false;
 
   if (verification.ok) {
@@ -90,15 +95,17 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
     };
 
     await Promise.all([
-      sendPurchaseEventFromPageRequest({
-        paymentId: verification.paymentId,
-        email: verification.email,
-        customer: buildStorePurchaseCustomer(metaInput),
-        eventSourceUrl: `${origin}/store/success`,
-        requestHeaders,
-        attribution: verification.attribution,
-        customData: buildStorePurchaseCustomData(metaInput),
-      }),
+      shouldTrackMetaPurchase
+        ? sendPurchaseEventFromPageRequest({
+            paymentId: verification.paymentId,
+            email: verification.email,
+            customer: buildStorePurchaseCustomer(metaInput),
+            eventSourceUrl: `${origin}/store/success`,
+            requestHeaders,
+            attribution: verification.attribution,
+            customData: buildStorePurchaseCustomData(metaInput),
+          })
+        : Promise.resolve(),
       // Backup only while purchase is fresh. Late revisits skip email
       // (Resend idempotency expires ~24h and was causing duplicate sends).
       paidRecently
@@ -127,7 +134,7 @@ export default async function StoreSuccessPage({ searchParams }: Props) {
     <div className="store-root min-h-full">
       {isProcessing ? <meta httpEquiv="refresh" content="3" /> : null}
 
-      {verification.ok ? (
+      {verification.ok && shouldTrackMetaPurchase ? (
         <MetaPixelPurchase
           eventId={verification.paymentId}
           value={verification.value}

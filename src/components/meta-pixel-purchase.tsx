@@ -4,8 +4,42 @@ import { useEffect } from "react";
 
 import { setPixelUserData, track } from "@/lib/fbpixel";
 import { ensureBrowserFbcCookie } from "@/lib/meta/fbc";
+import { getOrCreateBrowserMetaVisitorId } from "@/lib/meta/visitor-id";
 
 const PURCHASE_TRACK_KEY = "leady_meta_pixel_purchase";
+const trackedPurchaseEventIds = new Set<string>();
+
+function hasTrackedPurchase(storageKey: string, eventId: string): boolean {
+  if (trackedPurchaseEventIds.has(eventId)) {
+    return true;
+  }
+  try {
+    if (window.localStorage.getItem(storageKey) === "1") {
+      return true;
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+  try {
+    return window.sessionStorage.getItem(storageKey) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPurchaseTracked(storageKey: string, eventId: string): void {
+  trackedPurchaseEventIds.add(eventId);
+  try {
+    window.localStorage.setItem(storageKey, "1");
+  } catch {
+    // ignore storage restrictions
+  }
+  try {
+    window.sessionStorage.setItem(storageKey, "1");
+  } catch {
+    // ignore storage restrictions
+  }
+}
 
 type MetaPixelPurchaseProps = {
   eventId: string;
@@ -69,7 +103,7 @@ export function MetaPixelPurchase({
     }
 
     const storageKey = `${PURCHASE_TRACK_KEY}:${trimmedEventId}`;
-    if (window.sessionStorage.getItem(storageKey) === "1") {
+    if (hasTrackedPurchase(storageKey, trimmedEventId)) {
       return;
     }
 
@@ -78,8 +112,14 @@ export function MetaPixelPurchase({
     const itemPrice = quantity > 0 ? purchaseValue / quantity : purchaseValue;
     const ids = contentIds?.length ? contentIds : undefined;
     const { fn, ln } = splitName(fullName);
-    const externalIds = [trimmedEventId, orderId?.trim()]
-      .filter((id): id is string => Boolean(id));
+    const visitorId = getOrCreateBrowserMetaVisitorId();
+    const externalIds = Array.from(
+      new Set(
+        [trimmedEventId, orderId?.trim(), visitorId].filter(
+          (id): id is string => Boolean(id),
+        ),
+      ),
+    );
     const resolvedCountry = country?.trim().toLowerCase() || "us";
 
     if (
@@ -137,7 +177,7 @@ export function MetaPixelPurchase({
       },
       { eventID: trimmedEventId },
     );
-    window.sessionStorage.setItem(storageKey, "1");
+    markPurchaseTracked(storageKey, trimmedEventId);
   }, [
     city,
     contentIds,

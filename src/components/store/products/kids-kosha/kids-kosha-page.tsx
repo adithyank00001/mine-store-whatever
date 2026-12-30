@@ -304,6 +304,19 @@ export function KidsKoshaPage({ product }: { product: StoreProductConfig }) {
     </div>
   </section>
 
+  <footer className="foot">
+    <div className="w">
+      <nav aria-label="Legal and support links">
+        <a href="/privacy-policy">Privacy Policy</a>
+        <a href="/terms-of-service">Terms of Service</a>
+        <a href="/refund-policy">Refund Policy</a>
+        <a href="/contact">Contact Us</a>
+      </nav>
+      <p>&copy; {new Date().getFullYear()} ByePanda · Instant Digital Delivery</p>
+      <small>Printable PDF files delivered digitally right after purchase. No physical item is shipped.</small>
+    </div>
+  </footer>
+
   <div className="stick">
     <div className="stick-urgency">
       <span>Offer Ends Today. </span>

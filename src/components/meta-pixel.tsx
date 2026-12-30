@@ -4,14 +4,19 @@ import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
-import { FB_PIXEL_ID } from "@/lib/fbpixel";
-import { forwardCapiEvent, trackPageView } from "@/lib/meta/browser-track";
+import { FB_PIXEL_ID, setPixelUserData } from "@/lib/fbpixel";
+import {
+  FBEVENTS_READY_EVENT,
+  forwardCapiEvent,
+  trackPageView,
+} from "@/lib/meta/browser-track";
 import { ensureBrowserFbcCookie } from "@/lib/meta/fbc";
 import {
   getMetaPageContentName,
   getMetaPageViewKey,
   isPublicMetaPagePath,
 } from "@/lib/meta/public-pages";
+import { getOrCreateBrowserMetaVisitorId } from "@/lib/meta/visitor-id";
 
 declare global {
   interface Window {
@@ -23,11 +28,10 @@ declare global {
       pixelPageViewQueued?: boolean;
       capiPageViewSent?: boolean;
       fbeventsReady?: boolean;
+      rawFbc?: string;
     };
   }
 }
-
-const FBEVENTS_READY_EVENT = "leady:fbevents-ready";
 
 function normalizePathname(pathname: string): string {
   if (!pathname) return "/";
@@ -44,34 +48,6 @@ function getBrowserRawPageKey(pathname: string): string {
   const rawSearch = window.location.search || "";
   const query = rawSearch.startsWith("?") ? rawSearch.slice(1) : rawSearch;
   return query ? `${clean}?${query}` : clean;
-}
-
-function dispatchOnceWithFbpWait(fn: () => void): () => void {
-  const boot = window.__LEADCX_META__;
-  const hasFbpCookie = document.cookie
-    .split(";")
-    .some((part) => part.trim().startsWith("_fbp="));
-
-  if (hasFbpCookie || boot?.fbeventsReady) {
-    fn();
-    return () => {};
-  }
-
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    window.clearTimeout(timerId);
-    window.removeEventListener(FBEVENTS_READY_EVENT, finish);
-    window.removeEventListener("pagehide", finish);
-    fn();
-  };
-
-  window.addEventListener(FBEVENTS_READY_EVENT, finish, { once: true });
-  window.addEventListener("pagehide", finish, { once: true });
-  const timerId = window.setTimeout(finish, 500);
-
-  return finish;
 }
 
 /**
@@ -129,19 +105,20 @@ function PixelTracker() {
       // Head bootstrap already queued Pixel PageView for this URL — mirror CAPI once.
       lastKeyRef.current = key;
       if (!boot.capiPageViewSent && boot.initialPageViewEventId) {
-        const eventId = boot.initialPageViewEventId;
-        return dispatchOnceWithFbpWait(() => {
-          if (boot.capiPageViewSent) {
-            return;
-          }
-          boot.capiPageViewSent = true;
-          const contentName = getMetaPageContentName(cleanPath);
-          forwardCapiEvent(
-            "PageView",
-            eventId,
-            contentName ? { content_name: contentName } : {},
-          );
+        boot.capiPageViewSent = true;
+        const visitorId = getOrCreateBrowserMetaVisitorId();
+        setPixelUserData({
+          ...(visitorId ? { external_id: visitorId } : {}),
+          country: "us",
         });
+        const contentName = getMetaPageContentName(cleanPath);
+        forwardCapiEvent(
+          "PageView",
+          boot.initialPageViewEventId,
+          contentName ? { content_name: contentName } : {},
+          undefined,
+          visitorId ? { visitorId } : undefined,
+        );
       }
       return;
     }
