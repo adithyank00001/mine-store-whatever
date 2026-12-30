@@ -23,7 +23,7 @@ export const panIndiaLeads2026: StoreProductConfig = {
   brandName: "ByePanda",
   title: "15,000+ Printable Kids Learning Bundle",
   subtitle: "Less Screen Time. A Smarter, Happier Child.",
-  price: 0.12,
+  price: 0.5,
   compareAtPrice: 49.99,
   currency: "USD",
   currencySymbol: "$",
