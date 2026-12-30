@@ -65,7 +65,12 @@ function getWebhookHandler() {
           ?.filter((item) => item.product_id === resolved.dodoProductId)
           .reduce((sum, item) => sum + Math.max(1, item.quantity || 1), 0) || 1;
       const totalAmount = Number(data.total_amount);
-      if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+      const allowZeroTest = serverEnv.allowZeroDollarTestOrder;
+      if (
+        !Number.isFinite(totalAmount) ||
+        totalAmount < 0 ||
+        (!allowZeroTest && totalAmount <= 0)
+      ) {
         return;
       }
       const value = totalAmount / 100;

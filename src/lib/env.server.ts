@@ -21,6 +21,9 @@ export const serverEnv = {
   /** One-time digital store product (1M Reels Bundle — USD). */
   dodoReelsProductId: readOptionalEnv("DODO_REELS_PRODUCT_ID"),
   dodoPaymentsReturnUrl: readOptionalEnv("DODO_PAYMENTS_RETURN_URL"),
+  /** Temporary opt-in flag ONLY for $0 Dodo discount tests (never keep enabled in production). */
+  allowZeroDollarTestOrder:
+    readOptionalEnv("ALLOW_ZERO_DOLLAR_TEST_ORDER") === "true",
   /** Optional Google Drive URL shown on /store/success as backup download. */
   storeDriveDownloadUrl: readOptionalEnv("STORE_DRIVE_DOWNLOAD_URL"),
   metaCapiAccessToken: readOptionalEnv("META_CAPI_ACCESS_TOKEN"),

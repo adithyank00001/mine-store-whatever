@@ -1,6 +1,7 @@
 import "server-only";
 
 import { normalizeEmail } from "@/lib/billing/normalize-email";
+import { serverEnv } from "@/lib/env.server";
 import {
   metaAttributionFromMetadata,
   type MetaAttribution,
@@ -194,7 +195,13 @@ export async function verifyStoreDodoPayment(input: {
     ).toUpperCase();
     const settlementCurrency = (payment.settlement_currency || "").toUpperCase();
 
-    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+    const allowZeroTest = serverEnv.allowZeroDollarTestOrder;
+
+    if (
+      !Number.isFinite(totalAmount) ||
+      totalAmount < 0 ||
+      (!allowZeroTest && totalAmount <= 0)
+    ) {
       return { ok: false, reason: "invalid_amount", paymentId };
     }
 
@@ -206,7 +213,12 @@ export async function verifyStoreDodoPayment(input: {
       1,
       Math.round(product.price * matchedCartQty * 100) - 1,
     );
-    if (!payment.discounts?.length && currency === "USD" && totalAmount < expectedMinCents) {
+    if (
+      !allowZeroTest &&
+      !payment.discounts?.length &&
+      currency === "USD" &&
+      totalAmount < expectedMinCents
+    ) {
       return { ok: false, reason: "amount_mismatch", paymentId };
     }
 
